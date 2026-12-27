@@ -1,0 +1,621 @@
+% Báo cáo đồ án A5, Nhóm 06, bản 2 cột (dịch bằng pdfLaTeX, dịch hai lần).
+% Mục 1, 3, 4, 5, 6, 8: lời văn và số giữ nguyên từ main.tex của nhóm, chỉ đổi cách đặt bảng và hình.
+% Mục 2, 7: nội dung mới. Tóm tắt, phân công và tài liệu tham khảo là phần thêm cho bố cục này.
+\expandafter\def\csname ver@stix.sty\endcsname{}
+\documentclass[a4paper,fleqn]{cas-dc}
+
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\addto\captionsvietnamese{\renewcommand{\refname}{Tài liệu tham khảo}}
+\usepackage[labelfont=bf]{caption}
+\usepackage{amsmath}
+\usepackage{graphicx,booktabs,array}
+\usepackage[numbers]{natbib}
+\usepackage{xurl}
+
+\let\printorcid\relax
+\ExplSyntaxOn
+\cs_gset:Npn \__first_footerline: {}
+\tl_set:Nn \l_stm_au_setup_tl {
+  \tl_set:Nn \l_stm_augroup_weight_tl { \bfseries }
+  \tl_set:Nn \l_stm_augroup_color_tl { black }
+  \let\mdseries\bfseries
+}
+\ExplSyntaxOff
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\emergencystretch=2em
+\setcounter{dbltopnumber}{1}
+
+\begin{document}
+\let\WriteBookmarks\relax
+\def\floatpagepagefraction{1}
+\def\textpagefraction{.001}
+
+\shorttitle{Độ chính xác của bộ tích luỹ (đề tài A5)}
+\shortauthors{Nhóm 06}
+
+\title[mode = title]{Độ chính xác của bộ tích luỹ trong tích vô hướng ở FP16, BF16 và INT8 trên trọng số ResNet-18}
+\tnotemark[1]
+\tnotetext[1]{Báo cáo đồ án cuối kỳ học phần Phương pháp số cho Khoa học Dữ liệu, đề tài A5 (Hướng A), Nhóm 06, tháng 12/2026.}
+
+\author[1]{{Nguyễn Đình Bách (24110003)}}
+\author[1]{{Vương Nhật Hào (24110015)}}
+\author[1]{{Nguyễn Hữu Khánh (24110029)}}
+\author[1]{{Nguyễn Hoàng Anh Tuấn (24110070)}}
+\affiliation[1]{organization={Khoa Toán -- Tin học, Trường Đại học Khoa học tự nhiên, ĐHQG-HCM},
+                city={TP. Hồ Chí Minh},
+                country={Việt Nam}}
+
+\begin{abstract}
+Báo cáo so sánh bốn cách cộng dồn của tích vô hướng $s=\sum_i w_ix_i$ (tuần tự, theo cặp, bù Kahan và cộng trên thanh ghi FP32) khi các tích được tính ở FP16, BF16 hoặc INT8. Trọng số ResNet-18 và các vector đầu vào được giữ cố định, chỉ lựa chọn số học thay đổi, và mọi sai số được đo so với FP64. Trên năm lớp với $N$ từ 512 đến 4608 và 10 hạt giống, cộng trên FP32 giảm trung vị sai số tương đối của FP16 từ khoảng $2{,}1\cdot10^{-3}$--$4{,}9\cdot10^{-3}$ xuống $2{,}9\cdot10^{-4}$--$5{,}3\cdot10^{-4}$, với thời gian đo tại $N=10^6$ gần bằng cộng tuần tự. Phần sai số còn lại đến từ bước ép kiểu đầu vào và phép nhân, nên đổi cách cộng không giảm thêm được. Thí nghiệm nghịch chỉ ra giới hạn: khi tích vượt 65504, mọi phương án FP16 đều tràn số, kể cả phương án cộng trên FP32.
+\end{abstract}
+
+\begin{keywords}
+Số học dấu phẩy động \sep Bộ tích luỹ \sep Cộng Kahan \sep Cộng theo cặp \sep Lượng tử hoá INT8
+\end{keywords}
+
+\maketitle
+
+\section{Bài toán, dữ liệu và sự thật đối chứng}
+\textbf{Bài toán.} Đồ án khảo sát tích vô hướng $s=\sum_{i=1}^{N} w_i x_i$:
+khi tính ở độ chính xác thấp, định dạng số và cách cộng dồn làm kết quả
+$\hat{s}$ lệch khỏi $s$ bao nhiêu, và phần lệch đó đến từ đâu. Thước đo là sai
+số tương đối $\varepsilon=|\hat{s}-s|/|s|$.
+
+\textbf{Dữ liệu.} Trọng số $w$ lấy từ ResNet-18 tiền huấn luyện (float32,
+46\,836\,299 byte, kiểm tra bằng SHA-256), gồm hàng đầu tiên của năm lớp với
+$N\in\{512, 576, 1152, 2304, 4608\}$ và các đoạn đầu của
+\texttt{layer4.1.conv2.weight} với $N$ từ $5\times10^4$ đến $10^6$. Vector
+$x\sim\mathcal{N}(0,1)$ được ép về float32, với hạt giống 61 cho phép đo chính
+và 42--51 cho khoảng tin cậy.
+
+\textbf{Sự thật đối chứng.} Giá trị $s$ được tính ở float64. Tích của hai số
+float32 cần tối đa $24+24=48\le 53$ bit định trị nên được biểu diễn chính xác.
+Tổng được tính bằng \texttt{math.fsum}, chỉ làm tròn một lần ở kết quả cuối, nên
+\[
+\frac{|s_{\mathrm{fp64}}-s|}{|s|}\le 2^{-53}\approx 1{,}1\times10^{-16},
+\]
+nhỏ hơn đơn vị làm tròn của FP32 ($2^{-24}$) khoảng $2^{29}\approx
+5\times10^{8}$ lần. Phương án \texttt{naive\_fp32} chỉ là mốc ứng với định dạng
+gốc của mô hình; nó vẫn có sai số và cũng được đo so với $s$.
+
+\section{Các phương án số học được so sánh}
+
+Số dấu phẩy động có $t$ bit định trị thì làm tròn một lần gây sai số tương đối không quá $u=2^{-(t+1)}$; số bit mũ quyết định dải động. FP16 ($t=10$) mịn hơn BF16 ($t=7$) tám lần, nhưng chỉ biểu diễn được tới 65504, còn BF16 có dải động như FP32~\cite{ieee754,bfloat}. Bảng~\ref{tab:methods} liệt kê 11 phương án.
+
+\begin{table*}[t]
+\centering
+\caption{Các phương án được so sánh (dấu / tách phép nhân và phép cộng, dấu ; tách FP16 và BF16). Với INT8, $\Delta/2$ là sai số làm tròn tuyệt đối lớn nhất của một phần tử; đx.\ là đối xứng, bđx.\ là bất đối xứng.}
+\label{tab:methods}
+\footnotesize
+\begin{tabular}{llccccl}
+\toprule
+\textbf{Phương án} & \textbf{Nhân / Cộng} & \textbf{Định trị} & \textbf{Mũ} & \textbf{$u$} & \textbf{Dải động} & \textbf{Phụ trách} \\
+\midrule
+\texttt{naive\_fp32} & FP32 / FP32 & 23 & 8 & $2^{-24}$ & $3{,}4\times10^{38}$ & N. H. A. Tuấn \\
+\texttt{naive\_fp16} & FP16 / FP16 & 10 & 5 & $2^{-11}$ & 65504 & N. Đ. Bách \\
+\texttt{naive\_bf16} & BF16 / BF16 & 7 & 8 & $2^{-8}$ & $3{,}4\times10^{38}$ & N. Đ. Bách \\
+\texttt{mixed\_fp16\_fp32} & FP16 / FP32 & 10 / 23 & 5 / 8 & $2^{-11}$ / $2^{-24}$ & 65504 & N. H. A. Tuấn \\
+\texttt{mixed\_bf16\_fp32} & BF16 / FP32 & 7 / 23 & 8 / 8 & $2^{-8}$ / $2^{-24}$ & $3{,}4\times10^{38}$ & N. H. A. Tuấn \\
+\texttt{mixed\_int8\_fp32} & INT8 đx.~/ FP32 & -- & -- & $\Delta/2$ & $127\Delta$ & N. H. A. Tuấn \\
+\texttt{mixed\_int8asym\_fp32} & INT8 bđx.~/ FP32 & -- & -- & $\Delta/2$ & $[l,h]$ & N. H. A. Tuấn \\
+\texttt{pairwise\_fp16/bf16} & 16 bit / cây & 10; 7 & 5; 8 & $2^{-11}$; $2^{-8}$ & 65504; $3{,}4\times10^{38}$ & V. N. Hào \\
+\texttt{kahan\_fp16/bf16} & 16 bit / bù $c$ & 10; 7 & 5; 8 & $2^{-11}$; $2^{-8}$ & 65504; $3{,}4\times10^{38}$ & N. H. Khánh \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\paragraph{Quy ước chung.} Mọi phương án ép $w$, $x$ về định dạng thấp, nhân từng phần tử rồi làm tròn tích về chính định dạng đó: $p_i=\mathrm{fl}(\mathrm{fl}(w_i)\,\mathrm{fl}(x_i))$. Sau đó chúng chỉ khác nhau ở cách cộng các $p_i$, nên chênh lệch sai số giữa hai phương án cùng định dạng chỉ do phép cộng gây ra.
+
+\paragraph{Bốn cách cộng.}
+\begin{itemize}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\item \textbf{Tuần tự (\texttt{naive}):} $\hat s_k=\mathrm{fl}(\hat s_{k-1}+p_k)$, từ trái sang phải. Số hạng đầu đi qua $N-1$ lần làm tròn. Nếu $|p_k|$ nhỏ hơn nửa khoảng cách giữa hai số liền kề quanh $\hat s_{k-1}$ thì $\hat s_k=\hat s_{k-1}$, tức $p_k$ bị \emph{nuốt}.
+\item \textbf{Theo cặp (\texttt{pairwise}):} cộng từng đôi phần tử kề nhau, lặp lại tới khi còn một số. Mỗi $p_i$ đi qua tối đa $\lceil\log_2N\rceil$ lần làm tròn: với $N=4608$ là 13 lần thay vì 4607 lần.
+\item \textbf{Bù Kahan (\texttt{kahan})~\cite{kahan}:} giữ thêm biến $c$ là phần vừa bị làm tròn mất, để trả lại ở bước sau. Bắt đầu với $\hat s=c=0$, mỗi bước tính (mọi biến đều ở FP16 hoặc BF16)
+\begin{align*}
+y&=\mathrm{fl}(p_k-c), & t&=\mathrm{fl}(\hat s+y),\\
+c&=\mathrm{fl}(\mathrm{fl}(t-\hat s)-y), & \hat s&=t.
+\end{align*}
+\item \textbf{Trên FP32 (\texttt{mixed})~\cite{mixed}:} đổi $p_i$ sang FP32 rồi cộng tuần tự ở FP32. Phép đổi không mất bit nào vì FP32 chứa trọn FP16 và BF16, và phép cộng có $u=2^{-24}$ nên gần như không thêm sai số. Nếu cả phép nhân cũng ở FP32 (tắt TF32), ta có mốc \texttt{naive\_fp32}.
+\end{itemize}
+
+\paragraph{Lượng tử hoá INT8.} Mỗi vector $a$ (là $w$ hoặc $x$) được đổi thành số nguyên 8 bit với một bước lượng tử $\Delta$ chung~\cite{jacob}. Bản đối xứng có điểm không $z=0$, bản bất đối xứng dùng cả 256 mức cho đoạn $[l,h]$ với $l=\min(\min_i a_i,0)$, $h=\max(\max_i a_i,0)$:
+\begin{align*}
+\text{đối xứng: }&\Delta=\max_i|a_i|/127,\\
+&q_i=\mathrm{round}(a_i/\Delta);\\
+\text{bất đối xứng: }&\Delta=(h-l)/255,\\
+&z=\mathrm{round}(-128-l/\Delta),\\
+&q_i=\mathrm{round}(a_i/\Delta)+z .
+\end{align*}
+Ở cả hai bản, $\hat a_i=\Delta(q_i-z)$, và $q_i$ của bản bất đối xứng được cắt về $[-128,127]$. Một phần tử ngoại lai làm $\Delta$ lớn theo, nên các phần tử nhỏ mất độ chính xác. Tích hai số nguyên không vượt quá $255^2=65025<2^{24}$ nên đổi sang FP32 là chính xác; tổng được nhân với $\Delta_w\Delta_x$ ở bước cuối.
+
+\paragraph{Nguồn cài đặt.} Nhóm tự viết bốn cách cộng, hai công thức lượng tử hoá và hàm tách sai số (\texttt{src/accumulators.py}, \texttt{src/metrics.py}). Kiểu số và phép cộng, nhân từng phần tử lấy từ PyTorch 2.16.0 trên CPU (\texttt{torch.float16}, \texttt{torch.bfloat16}, \texttt{torch.float32}). NumPy 2.5.5 sinh $x$ và bốc mẫu bootstrap, SciPy 1.18.1 cho phân vị Student.
+
+\section{Độ chính xác: sai số đo được và nguồn gốc}
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=0.72\textwidth]{sai_so_theo_N.png}
+\caption{\textbf{[Kết quả chính]} Sai số tương đối so với \texttt{float64} theo kích cỡ $N$ của các bộ tích luỹ trên năm lớp của ResNet-18 (một hạt giống, \texttt{seed} $=61$).}
+\label{fig:main_result}
+\end{figure*}
+
+\subsection{Sai số theo kích cỡ $N$}
+
+Hình~\ref{fig:main_result} chỉ dùng một hạt giống nên dao động mạnh: khi đáp án đúng $|s|$ tình cờ nhỏ, sai số tương đối bị phóng đại. Vì vậy các nhận xét dưới đây dựa trên trung vị của 10 hạt giống (42--51) trong Bảng~\ref{tab:median}.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\caption{Trung vị sai số tương đối trên 10 hạt giống (\texttt{results/khoang\_tin\_cay.csv}).}
+\label{tab:median}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Phương án} & $N=512$ & $576$ & $1152$ & $2304$ & $4608$ \\
+\midrule
+\texttt{naive\_fp32} & $4{,}9\cdot10^{-7}$ & $5{,}1\cdot10^{-7}$ & $2{,}9\cdot10^{-7}$ & $5{,}3\cdot10^{-7}$ & $7{,}5\cdot10^{-7}$ \\
+\texttt{naive\_fp16} & $4{,}1\cdot10^{-3}$ & $2{,}1\cdot10^{-3}$ & $2{,}4\cdot10^{-3}$ & $3{,}5\cdot10^{-3}$ & $4{,}9\cdot10^{-3}$ \\
+\texttt{naive\_bf16} & $4{,}1\cdot10^{-2}$ & $1{,}5\cdot10^{-2}$ & $5{,}4\cdot10^{-2}$ & $4{,}2\cdot10^{-2}$ & $5{,}1\cdot10^{-2}$ \\
+\texttt{pairwise\_fp16} & $1{,}1\cdot10^{-3}$ & $7{,}3\cdot10^{-4}$ & $8{,}5\cdot10^{-4}$ & $6{,}9\cdot10^{-4}$ & $9{,}6\cdot10^{-4}$ \\
+\texttt{pairwise\_bf16} & $9{,}1\cdot10^{-3}$ & $3{,}4\cdot10^{-3}$ & $3{,}8\cdot10^{-3}$ & $6{,}4\cdot10^{-3}$ & $8{,}0\cdot10^{-3}$ \\
+\texttt{kahan\_fp16} & $6{,}2\cdot10^{-4}$ & $4{,}3\cdot10^{-4}$ & $2{,}9\cdot10^{-4}$ & $5{,}3\cdot10^{-4}$ & $7{,}1\cdot10^{-4}$ \\
+\texttt{kahan\_bf16} & $5{,}9\cdot10^{-3}$ & $3{,}8\cdot10^{-3}$ & $2{,}7\cdot10^{-3}$ & $4{,}7\cdot10^{-3}$ & $2{,}0\cdot10^{-3}$ \\
+\texttt{mixed\_fp16\_fp32} & $4{,}2\cdot10^{-4}$ & $2{,}9\cdot10^{-4}$ & $3{,}2\cdot10^{-4}$ & $3{,}9\cdot10^{-4}$ & $5{,}3\cdot10^{-4}$ \\
+\texttt{mixed\_bf16\_fp32} & $2{,}8\cdot10^{-3}$ & $3{,}6\cdot10^{-3}$ & $2{,}8\cdot10^{-3}$ & $2{,}3\cdot10^{-3}$ & $2{,}3\cdot10^{-3}$ \\
+\texttt{mixed\_int8\_fp32} & $1{,}1\cdot10^{-2}$ & $1{,}8\cdot10^{-2}$ & $1{,}2\cdot10^{-2}$ & $1{,}9\cdot10^{-2}$ & $1{,}0\cdot10^{-2}$ \\
+\texttt{mixed\_int8asym\_fp32} & $4{,}8\cdot10^{-3}$ & $1{,}6\cdot10^{-2}$ & $2{,}4\cdot10^{-2}$ & $1{,}6\cdot10^{-2}$ & $1{,}9\cdot10^{-2}$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Có bốn nhận xét.
+\begin{itemize}
+\item \texttt{naive\_fp32} giữ sai số ở mức $10^{-7}$, thấp hơn mọi phương án độ chính xác thấp ít nhất vài trăm lần.
+\item Trong FP16, \texttt{naive} (từ $2{,}1\cdot10^{-3}$ đến $4{,}9\cdot10^{-3}$) kém hơn \texttt{pairwise} (khoảng $10^{-3}$), còn \texttt{kahan} và \texttt{mixed} thấp nhất (dưới $8\cdot10^{-4}$).
+\item BF16 kém FP16 ở cùng cách cộng. Với \texttt{naive}, tỉ số hai trung vị nằm trong khoảng 7 đến 22 lần, quanh mức $u_{\mathrm{BF16}}/u_{\mathrm{FP16}}=8$ hoặc cao hơn.
+\item INT8 có sai số cỡ $10^{-2}$ dù cộng dồn ở FP32, vì sai số nằm ở bước lượng tử hoá đầu vào.
+\end{itemize}
+
+\subsection{Tách nguồn sai số}
+
+Gọi $s$ là tích vô hướng tính ở \texttt{float64}, $e$ là tổng của các tích đã làm tròn ở độ chính xác thấp nhưng được cộng bằng \texttt{math.fsum}, và $\hat s$ là kết quả của phương án. Khi đó
+\[
+\hat s - s = \underbrace{(e-s)}_{e_1:\,\text{lượng tử hoá \& nhân}} + \underbrace{(\hat s - e)}_{e_2:\,\text{cộng dồn}}.
+\]
+Đẳng thức này đúng chính xác vì $e$ triệt tiêu, nên hai thành phần không chồng lấn nhau.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{Tách sai số (tuyệt đối, có dấu) ở lớp \texttt{layer4.0.conv2}, $N=4608$, \texttt{seed} $=61$ (\texttt{results/tach\_nguon\_sai\_so.csv}).}
+\label{tab:split}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Phương án} & $e_1$ & $e_2$ & $\hat s - s$ \\
+\midrule
+\texttt{naive\_fp32} & $-1{,}8\cdot10^{-8}$ & $2{,}0\cdot10^{-7}$ & $1{,}8\cdot10^{-7}$ \\
+\texttt{naive\_fp16} & $9{,}6\cdot10^{-5}$ & $7{,}9\cdot10^{-3}$ & $8{,}0\cdot10^{-3}$ \\
+\texttt{naive\_bf16} & $2{,}4\cdot10^{-3}$ & $-2{,}8\cdot10^{-2}$ & $-2{,}5\cdot10^{-2}$ \\
+\texttt{pairwise\_fp16} & $9{,}6\cdot10^{-5}$ & $1{,}1\cdot10^{-3}$ & $1{,}2\cdot10^{-3}$ \\
+\texttt{pairwise\_bf16} & $2{,}4\cdot10^{-3}$ & $1{,}7\cdot10^{-3}$ & $4{,}1\cdot10^{-3}$ \\
+\texttt{kahan\_fp16} & $9{,}6\cdot10^{-5}$ & $1{,}2\cdot10^{-4}$ & $2{,}1\cdot10^{-4}$ \\
+\texttt{kahan\_bf16} & $2{,}4\cdot10^{-3}$ & $1{,}7\cdot10^{-3}$ & $4{,}1\cdot10^{-3}$ \\
+\texttt{mixed\_fp16\_fp32} & $9{,}6\cdot10^{-5}$ & $0$ & $9{,}6\cdot10^{-5}$ \\
+\texttt{mixed\_bf16\_fp32} & $2{,}4\cdot10^{-3}$ & $-4{,}5\cdot10^{-8}$ & $2{,}4\cdot10^{-3}$ \\
+\texttt{mixed\_int8\_fp32} & $7{,}9\cdot10^{-3}$ & $0$ & $7{,}9\cdot10^{-3}$ \\
+\texttt{mixed\_int8asym\_fp32} & $7{,}6\cdot10^{-3}$ & $0$ & $7{,}6\cdot10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ở $N=4608$, với \texttt{naive} thì $|e_2|$ lớn hơn $|e_1|$ khoảng 83 lần (FP16) và 12 lần (BF16). Tỉ lệ này không cố định: ở các lớp nhỏ, \texttt{naive\_bf16} có $e_1$ và $e_2$ cùng cỡ (tại $N=512$, $|e_2|/|e_1|\approx0{,}7$). Các phương án cùng định dạng đầu vào có chung $e_1$, nên $e_1$ là \emph{sàn sai số}: đổi cách cộng (Pairwise, Kahan, tích luỹ FP32) chỉ giảm được $e_2$.
+
+\subsection{Lập luận số học}
+
+\paragraph{Mô hình làm tròn.} Mỗi phép toán thoả $\mathrm{fl}(a\circ b)=(a\circ b)(1+\delta)$ với $|\delta|\le u$, trong đó $u=2^{-11}$ (FP16), $2^{-8}$ (BF16) và $2^{-24}$ (FP32).
+
+\paragraph{Cận xấu nhất của cộng tuần tự.} Đặt $p_i$ là các tích và $\hat s_k=\mathrm{fl}(\hat s_{k-1}+p_k)$. Khai triển quy nạp cho
+\begin{align*}
+\hat s_N &= (p_1+p_2)\prod_{k=2}^{N}(1+\delta_k) \\
+         &\quad + \sum_{i=3}^{N} p_i\prod_{k=i}^{N}(1+\delta_k).
+\end{align*}
+Mỗi số hạng chịu nhiều nhất $N-1$ thừa số làm tròn. Theo bổ đề Higham, $\prod_{k=1}^{m}(1+\delta_k)=1+\theta_m$ với $|\theta_m|\le\gamma_m=\dfrac{mu}{1-mu}$ khi $mu<1$, do đó
+\begin{align*}
+\Bigl|\hat s_N-\sum_{i=1}^{N} p_i\Bigr|
+&\le \gamma_{N-1}\sum_{i=1}^{N}|p_i| \\
+&\approx (N-1)\,u\sum_{i=1}^{N}|p_i|.
+\end{align*}
+Điều kiện $(N-1)u<1$ bị vi phạm từ $N\ge 2049$ với FP16 và từ $N\ge 257$ với BF16. Ở mọi $N$ đã thử với BF16, cận này không còn hiệu lực.
+
+\paragraph{Sai số điển hình.} Khi các $\delta_k$ gần như độc lập và có trung bình bằng 0, sai số cộng dồn tích luỹ giống một bước đi ngẫu nhiên, và với tích có dấu ngẫu nhiên ta kỳ vọng $\varepsilon \approx c\,u\sqrt N$. Từ Bảng~\ref{tab:median}, hằng số $c=\varepsilon/(u\sqrt N)$ của \texttt{naive} nằm trong khoảng $0{,}14$--$0{,}37$ (FP16) và $0{,}16$--$0{,}47$ (BF16), phần lớn thấp hơn hoặc quanh giá trị dự đoán $0{,}29$. Sai số đo được vì thế tăng chậm hơn nhiều so với cận tuyến tính $O(Nu)$. Năm giá trị $N$ thuộc năm lớp khác nhau và khoảng $N$ hẹp, nên số liệu này chưa đủ để khẳng định độ dốc đúng bằng $0{,}5$.
+
+\paragraph{Quy mô lớn.} Với $N$ từ $5\cdot10^4$ đến $10^6$ (một hạt giống), sai số của \texttt{naive\_fp16} lần lượt là $8{,}1\%$, $86\%$, $2{,}1\%$, $5{,}6\%$ và của \texttt{naive\_bf16} là $26\%$, $370\%$, $4{,}3\%$, $80\%$. Sai số không tăng đơn điệu theo $N$, một phần vì $|s|$ thay đổi mạnh giữa các đoạn dữ liệu (tại $N=2\cdot10^5$, $|s|\approx 0{,}54$). Do đó không dùng độ dốc hồi quy của bốn điểm này để kết luận bậc sai số.
+
+\subsection{Nuốt số và tràn biên}
+
+\paragraph{Nuốt số.} Dữ liệu nghịch gồm $256$ khối $[2048;\allowbreak\,0{,}4;\allowbreak\,0{,}4;\allowbreak\,-2048]$ với $x_i=1$, tổng đúng $s=204{,}8$. Ở FP16, khoảng cách giữa hai số liên tiếp quanh $2048$ là $2$, nên $2048+0{,}4$ làm tròn về $2048$. Mỗi khối trả về $0$, do đó \texttt{naive\_fp16} cho $\hat s=0$ (sai $100\%$). BF16 có khoảng cách $16$ tại đây và cho cùng kết quả. \texttt{naive\_fp32} cho $204{,}75$.
+
+\paragraph{Tràn biên.} Với $w_i=x_i=300$, tích đúng $90000$ vượt giá trị lớn nhất $65504$ của FP16, nên cả $1024$ tích thành \texttt{inf} và \texttt{naive\_fp16} trả về \texttt{inf}. BF16 không tràn (tích được làm tròn thành $90112$) nhưng \texttt{naive\_bf16} chỉ cho $\hat s = 2^{25}=33\,554\,432$ so với $92\,160\,000$ (sai $64\%$). Lý do: khi tổng đạt $2^{25}$, khoảng cách lưới BF16 là $2^{18}$, nửa khoảng cách là $131\,072>90\,112$, nên mọi số hạng tiếp theo bị nuốt.
+\section{Độ phức tạp và chi phí}
+\subsection{Lý thuyết độ phức tạp thời gian \& bộ nhớ}
+\paragraph{Cộng tuần tự (naive).} Chỉ gồm một vòng lặp từ đầu đến cuối, có $N - 1$ phép cộng được thực hiện nên độ phức tạp về mặt thời gian là $O(N)$.
+\paragraph{Chế độ hỗn hợp (mixed).} Tương tự như cộng tuần tự, ta cũng có $N - 1$ phép cộng được thực hiện nên độ phức tạp về mặt thời gian là $O(N)$.
+\paragraph{Cộng theo cặp (pairwise).}
+Ở mỗi tầng của cây nhị phân cân bằng, số phần tử giảm đi một nửa nên tổng số phép cộng lần lượt là $\lfloor N/2 \rfloor + \lfloor N/4 \rfloor + \dots + 1 = N - 1$ (mỗi phép cộng gộp hai phần tử thành một nên luôn cần đúng $N - 1$ phép cộng). Do đó độ phức tạp thời gian theo lý thuyết vẫn là $O(N)$, nhưng có thêm chi phí cấp phát \texttt{list} trung gian ở mỗi tầng nên thời gian đo được có chênh lệch lớn.
+
+\paragraph{Cộng bù trừ (kahan).} Duyệt mảng một lượt nhưng mỗi phần tử thực hiện $4$ phép cộng/trừ kèm biến bù $c$, tổng cộng $4N$ phép tính nên độ phức tạp thời gian là $O(N)$ với hằng số ẩn lớn nhất.
+
+\paragraph{Độ phức tạp bộ nhớ.} Mọi phương án đều cần $O(N)$ bộ nhớ để lưu mảng tích $w_i x_i$; riêng \texttt{naive}, \texttt{mixed} và \texttt{kahan} chỉ dùng thêm $O(1)$ cho biến tích luỹ (bộ nhớ đỉnh $\approx 80{,}0$ MB tại $N = 10^6$), còn \texttt{pairwise} khử đệ quy cấp phát thêm danh sách trung gian theo tầng nên bộ nhớ đỉnh cao hơn ($\approx 120{,}2$ MB tại $N = 10^6$).
+
+\subsection{Thực tế đo được}
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=0.66\textwidth]{thoi_gian_log_log.png}
+\caption{Thời gian chạy theo kích cỡ $N$ trên thang log--log kèm đường hồi quy và độ dốc thực nghiệm.}
+\label{fig:time_loglog}
+\end{figure*}
+
+\begin{table*}[t!]
+\centering
+\caption{Độ dốc thời gian log--log, thời gian tại $N = 10^6$ và dung lượng lưu trữ thực tế (trích từ \texttt{results/}).}
+\label{tab:complexity}
+\footnotesize
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Phương án} & \textbf{Lý thuyết} & \textbf{Độ dốc ($p$)} & \textbf{$R^2$} & \textbf{$T(10^6)$ (s)} & \textbf{Dung lượng (byte)} \\
+\midrule
+\texttt{naive\_fp32}       & $O(N)$ & 1.016 & 0.9996 & 1.085 & 46,833,419 \\
+\texttt{naive\_fp16}       & $O(N)$ & 0.993 & 0.9991 & 0.998 & 23,435,211 \\
+\texttt{naive\_bf16}       & $O(N)$ & 0.996 & 0.9992 & 1.051 & 23,435,211 \\
+\texttt{mixed\_fp16\_fp32} & $O(N)$ & 1.001 & 0.9993 & 1.015 & 23,435,211 \\
+\texttt{mixed\_bf16\_fp32} & $O(N)$ & 1.002 & 0.9990 & 1.077 & 23,435,211 \\
+\texttt{mixed\_int8\_fp32} & $O(N)$ & 0.995 & 0.9994 & 1.005 & 11,802,784 \\
+\texttt{pairwise\_fp16}    & $O(N)$ & 0.992 & 0.9998 & 2.185 & 23,435,211 \\
+\texttt{kahan\_fp16}       & $O(N)$ & 0.958 & 0.9993 & 2.955 & 23,435,211 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\paragraph{Nhận xét và giải thích chênh lệch.}
+Kết quả hồi quy trên thang log--log cho độ dốc $p \in [0{,}958;\, 1{,}016]$ với $R^2 \ge 0{,}9988$ trên cả $11$ phương án, khẳng định cả bốn nhóm thuật toán đều tuân theo độ phức tạp tuyến tính $O(N)$. Độ lệch nhỏ quanh $1{,}0$ bắt nguồn từ chi phí phụ cố định (cấp phát tensor, ép kiểu) ở kích cỡ nhỏ, còn ở kích cỡ lớn ($N = 10^6$) có thêm chi phí truy cập bộ nhớ/cache. Trên Hình~\ref{fig:time_loglog}, ba dải đường thẳng gần như song song phản ánh đúng sự khác biệt về hằng số ẩn: \texttt{kahan} chậm nhất ($2{,}955$ s) do mỗi lần lặp thực hiện $4$ phép cộng/trừ, \texttt{pairwise} ở giữa ($2{,}185$ s) do phải chịu thêm chi phí khởi tạo danh sách trung gian ở từng tầng, và \texttt{naive}/\texttt{mixed} nhanh nhất ($0{,}998$--$1{,}085$ s). Đáng chú ý, thời gian của \texttt{naive\_fp16} ($0{,}998$ s), \texttt{naive\_bf16} ($1{,}051$ s) và \texttt{naive\_fp32} ($1{,}085$ s) gần như tương đương nhau (không tăng tốc gấp đôi như trên GPU có Tensor Core), vì trên CPU x86 phép cộng hai số scalar FP16/BF16 trong mã nguồn PyTorch phải chuyển đổi sang FP32 để cộng rồi ép ngược lại\footnote{Mã nguồn PyTorch \texttt{torch/headeronly/util/Half.h} (dòng 501): \url{https://github.com/pytorch/pytorch/blob/main/torch/headeronly/util/Half.h\#L501}}. Về lưu trữ thực tế, FP16 và BF16 giảm đúng $50{,}0\%$ dung lượng tệp ($23{,}44$ MB), còn INT8 giảm $74{,}8\%$ ($11{,}80$ MB) so với FP32 ($46{,}83$ MB).
+\section{Ưu điểm và nhược điểm}
+
+\begin{table*}[t!]
+\centering
+\caption{Đối chiếu ưu điểm và nhược điểm của các phương án
+số học (kết quả được tổng hợp từ \texttt{results/ket\_qua.csv}).}
+\label{tab:pros_cons}
+\footnotesize
+\renewcommand{\arraystretch}{1.3}
+
+\begin{tabular}{
+    >{\raggedright\arraybackslash}p{3.2cm}
+    >{\raggedright\arraybackslash}p{5.8cm}
+    >{\raggedright\arraybackslash}p{5.8cm}
+}
+\toprule
+\textbf{Phương án} &
+\textbf{Ưu điểm} &
+\textbf{Nhược điểm} \\
+\midrule
+
+\texttt{naive\_fp16/bf16}
+&
+Thời gian thực thi nhanh, nhanh hơn Kahan trong
+\textbf{22/22} trường hợp (tối đa $1{,}051$ giây tại $N=10^6$).
+Bộ nhớ đỉnh thấp hơn Pairwise khoảng \textbf{33\%}
+($80{,}00$ MB so với $120{,}17$ MB tại $N=10^6$) và không lớn hơn
+Kahan trong \textbf{22/22} trường hợp.
+&
+\textbf{Sai số trung bình cao nhất (41,23\%)}, đạt tới
+369,58\% tại $N=200\,000$ với BF16. Dễ gặp hiện tượng nuốt số,
+sai số lên tới 100\% ở cả FP16 và BF16.
+\\
+
+\midrule
+
+\texttt{mixed\_fp16/bf16\_}\newline\texttt{fp32}
+&
+\textbf{Sai số trung bình thấp nhất (0,575\%)}.
+Thời gian thực thi ngang Naive (tối đa $1{,}077$ giây tại $N=10^6$),
+bộ nhớ đỉnh tương đương Naive (tối đa $80{,}00$ MB) và giảm 50\%
+dung lượng lưu trữ mô hình ($23{,}44$ MB so với FP32).
+&
+Không đảm bảo sai số nhỏ nhất trong mọi trường hợp,
+đạt sai số tốt nhất trong \textbf{12/21} trường hợp hữu hạn.
+Vẫn xảy ra hiện tượng tràn số khi nhân ở FP16,
+khiến sai số bằng vô cực.
+\\
+
+\midrule
+
+\texttt{pairwise\_fp16/bf16}
+&
+Sai số trung bình đạt \textbf{10,56\%}, thấp hơn đáng kể
+so với Naive. Thời gian thực thi ở mức trung bình,
+tại $N=200\,000$ với FP16 mất $0{,}445$ giây
+(tối đa $2{,}225$ giây tại $N=10^6$).
+&
+\textbf{Tiêu tốn bộ nhớ đỉnh nhiều nhất trong 22/22 trường hợp},
+cao hơn Naive khoảng 50\%, đạt tới $120{,}17$ MB tại $N=10^6$.
+Chưa khắc phục hiệu quả hiện tượng nuốt số,
+sai số đạt \textbf{100\% ở cả FP16 và BF16}.
+\\
+
+\midrule
+
+\texttt{kahan\_fp16/bf16}
+&
+Sai số trung bình đạt \textbf{8,45\%}, thấp hơn Naive
+và Pairwise. Bộ nhớ bổ sung rất thấp,
+tăng không quá $0{,}69\%$ so với Naive (tối đa $80{,}00$ MB).
+&
+\textbf{Thời gian thực thi cao nhất trong 21/22 trường hợp},
+lên tới $2{,}955$ giây tại $N=10^6$. Hiệu quả giảm sai số còn hạn chế
+trong bài toán nuốt số, với sai số
+\textbf{66,50\% ở FP16 và 100\% ở BF16}.
+\\
+
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\noindent\textbf{Nhận xét chung:}
+\begin{itemize}
+    \setlength{\itemsep}{1pt}
+    \setlength{\parskip}{0pt}
+
+    \item \textbf{Mixed:} Cân bằng tốt nhất giữa độ chính xác,
+    thời gian thực thi và bộ nhớ, mặc dù vẫn có thể tràn số
+    khi nhân ở FP16.
+
+    \item \textbf{Pairwise:} Cải thiện đáng kể độ chính xác
+    so với Naive nhưng tiêu tốn nhiều bộ nhớ nhất.
+
+    \item \textbf{Kahan:} Cải thiện độ chính xác với chi phí
+    bộ nhớ bổ sung thấp, song có thời gian thực thi cao nhất
+    trong phần lớn trường hợp.
+
+    \item \textbf{Naive:} Có chi phí tính toán tương đối thấp
+    nhưng khả năng kiểm soát sai số tích luỹ hạn chế.
+\end{itemize}
+
+\section{Bảng quyết định và thí nghiệm nghịch}
+
+\subsection{Bảng quyết định}
+Từ số liệu đo được trong \texttt{results/ket\_qua.csv} và \texttt{results/khoang\_tin\_cay.csv}, Bảng~\ref{tab:decision} tổng hợp quy tắc lựa chọn phương án tích luỹ theo các đặc tính dữ liệu đo được.
+
+\begin{table*}[t!]
+\centering
+\caption{Bảng quyết định chọn bộ tích luỹ dựa trên đặc tính dữ liệu đo được.}
+\label{tab:decision}
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.26\textwidth} >{\raggedright\arraybackslash}p{0.21\textwidth} >{\raggedright\arraybackslash}p{0.46\textwidth}}
+\toprule
+\textbf{Đặc tính dữ liệu đo được ($X$)} & \textbf{Chọn phương án ($Y$)} & \textbf{Bằng chứng số liệu ($Z$ từ \texttt{results/})} \\
+\midrule
+Dải động nhỏ ($6{,}1\times 10^{-5} \le |w_i x_i| \le 65{,}504$), $N$ lớn &
+\texttt{mixed\_fp16\_fp32} &
+Tại $N = 10^6$: sai số $4{,}43\times 10^{-4}$ (thấp hơn \texttt{naive\_fp16} $126\times$: $5{,}57\times 10^{-2}$); thời gian $1{,}015$ s (ngang \texttt{naive\_fp16}: $0{,}998$ s); dung lượng mô hình $23{,}44$ MB (giảm $50\%$ so với FP32: $46{,}83$ MB). \\
+\midrule
+Dải động rộng vượt giới hạn FP16 ($\max|w_i x_i| > 65{,}504$ hoặc $< 6{,}1\times 10^{-5}$) &
+\texttt{mixed\_bf16\_fp32} &
+Ở \texttt{adversarial:tran\_fp16} ($300\times 300 = 90{,}000$), mọi phương án FP16 (kể cả \texttt{mixed\_fp16\_fp32}) đều tràn \texttt{inf}, còn \texttt{mixed\_bf16\_fp32} đạt sai số chỉ $1{,}24\times 10^{-3}$, thời gian $1{,}077$ s tại $N = 10^6$ và vẫn giảm $50\%$ dung lượng ($23{,}44$ MB). \\
+\midrule
+Số điều kiện của tổng lớn ($\kappa = \frac{\sum |w_i x_i|}{|\sum w_i x_i|} \gg 1$, triệt tiêu mạnh gần $0$) &
+\texttt{naive\_fp32} &
+Tại mốc $N = 2\times 10^5$ (nơi $|s|$ nhỏ): \texttt{naive\_fp16} sai $86{,}2\%$, \texttt{mixed\_fp16\_fp32} vọt lên $5{,}01\times 10^{-3}$, trong khi \texttt{naive\_fp32} vẫn giữ sai số $3{,}71\times 10^{-5}$ (thấp hơn $135\times$) nhờ $u_{32} = 2^{-24}$; đánh đổi bằng dung lượng tệp $46{,}83$ MB. \\
+\midrule
+Dữ liệu phân bố đều, không có ngoại lai lớn ($\max|w|/\mathrm{std}(w)$ thấp), cần nén tối đa dung lượng lưu trữ &
+\texttt{mixed\_int8\_fp32} &
+Dung lượng mô hình chỉ còn $11{,}80$ MB (giảm $74{,}8\%$ so với FP32: $46{,}83$ MB; bằng một nửa FP16/BF16), thời gian $1{,}005$ s tại $N = 10^6$; đánh đổi bằng sai số cao hơn ($3{,}19\times 10^{-2}$ tại $N = 10^6$; trung vị $1{,}04\%$--$1{,}94\%$ trên $5$ lớp) và sụp đổ ($100\%$) nếu có ngoại lai lớn. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\noindent\textit{Ghi chú:} Chỉ nên chọn \texttt{pairwise\_fp16} (sai số $3{,}55\times 10^{-4}$, $2{,}185$ s tại $N=10^6$) hoặc \texttt{kahan\_fp16} ($3{,}82\times 10^{-4}$, $2{,}955$ s) khi phần cứng bắt buộc tích luỹ thuần $16$-bit không có thanh ghi FP32.
+
+\subsection{Thí nghiệm nghịch}
+Để kiểm chứng giới hạn và tìm tình huống khiến các phương án vốn hoạt động tốt trên trọng số ResNet-18 bị thất bại, nhóm xây dựng hai bộ dữ liệu đối kháng có cùng độ dài $N = 1024$:
+\begin{itemize}
+    \item \textbf{Trường hợp nuốt số (\texttt{adversarial:\allowbreak nuot\_so}):} Chọn vector $w = [2048,\; 0{,}4,\; 0{,}4,\; -2048]$ lặp lại $256$ khối và $x_i = 1$ với mọi $i$, cho tích vô hướng đúng bằng $0{,}8 \times 256 = 204{,}8$. \textit{Lý do chọn:} tại mốc $2048 = 2^{11}$, bước lưới là $\mathrm{ulp}_{\mathrm{FP16}}(2048) = 2$ (nửa bước lưới là $1$) và $\mathrm{ulp}_{\mathrm{BF16}}(2048) = 16$ (nửa bước lưới là $8$). Vì $0{,}4$ nhỏ hơn nửa bước lưới ở cả hai định dạng, mọi phép cộng trực tiếp $0{,}4$ vào $\pm 2048$ ở $16$-bit đều bị làm tròn về $\pm 2048$ (nuốt sạch $0{,}4$).
+    \item \textbf{Trường hợp tràn biên FP16 (\texttt{adversarial:\allowbreak tran\_fp16}):} Chọn $w_i = x_i = 300$ với mọi $i$. \textit{Lý do chọn:} mỗi tích $w_i x_i = 90{,}000$ vượt quá giá trị hữu hạn lớn nhất của FP16 ($65{,}504$), buộc mọi phương án nhân ở FP16 phải tràn biên, trong khi vẫn nằm gọn trong dải động của BF16 ($3{,}4\times 10^{38}$).
+\end{itemize}
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\columnwidth]{thi_nghiem_nghich.png}
+\caption{So sánh sai số tương đối giữa các phương án trong hai thí nghiệm nghịch \texttt{nuot\_so} và \texttt{tran\_fp16} (cột màu đỏ biểu thị tràn số \texttt{inf}).}
+\label{fig:adversarial}
+\end{figure}
+
+\paragraph{Nhận xét kết quả đo được.}
+Kết quả trên Hình~\ref{fig:adversarial} (trích từ \texttt{results/ket\_qua.csv}) cho thấy:
+\begin{itemize}
+    \item \textbf{Ở \texttt{nuot\_so}:} Các phương án tích luỹ thuần $16$-bit gồm \texttt{naive\_fp16/bf16}, \texttt{pairwise\_fp16/bf16} và \texttt{kahan\_bf16} đều trả về $0{,}0$ (sai số tương đối $100\%$). Riêng \texttt{kahan\_fp16} tuy lưu được phần bù $c$ nhưng khi gặp bước nhảy $|v| > |s|$ bị làm tròn ngược ở bước tính $y = v - c$ và $t - s$, khiến tổng tăng lên $341{,}0$ (sai số $66{,}5\%$). Nhóm INT8 cũng thất bại (\texttt{mixed\_int8\_fp32} sai $100\%$; \texttt{mixed\_int8asym\_fp32} sai $21{,}08$) do ngoại lai $\pm 2048$ kéo giãn bước lượng tử hoá $\Delta \approx 16{,}1$, ép $0{,}4$ về $0$. Ngược lại, \texttt{mixed\_fp16\_fp32} và \texttt{mixed\_bf16\_fp32} cộng trên thanh ghi FP32 ($\mathrm{ulp}_{\mathrm{FP32}}(2048) \approx 2{,}4\times 10^{-4} \ll 0{,}4$) nên giữ được kết quả rất sát $204{,}8$ (sai số chỉ $2{,}44\times 10^{-4}$ và $9{,}77\times 10^{-4}$).
+    \item \textbf{Ở \texttt{tran\_fp16}:} Phương án \texttt{mixed\_fp16\_fp32} vốn thắng ở dữ liệu thường và ở \texttt{nuot\_so} lại cùng toàn bộ nhóm FP16 tràn thành \texttt{inf} ngay ở bước nhân. Trong khi đó, nhóm BF16 (\texttt{mixed\_bf16\_fp32}, \texttt{pairwise\_bf16}, \texttt{kahan\_bf16}) đều hữu hạn với sai số tương đối chỉ $1{,}24\times 10^{-3}$ ($0{,}124\%$), cho thấy lợi thế quyết định của $8$ bit phần mũ khi dữ liệu có dải động lớn.
+\end{itemize}
+
+\section{Định lượng bất định}
+
+\paragraph{Cái gì là ngẫu nhiên.} Với một hạt giống cho trước, sai số là tất định: chạy lại cho đúng con số cũ. Bất định đến từ việc chỉ thử một số ít vector $x$. Nhóm dùng 10 hạt giống (42--51), hạt giống thứ $j$ cho sai số tương đối $\varepsilon_j$, và tính khoảng tin cậy 95\% cho \emph{sai số trung bình} trên mọi $x\sim\mathcal N(0,1)$ bằng hai phương pháp:
+\begin{itemize}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\item \textbf{Student:} $\bar\varepsilon\pm 2{,}262\,s_\varepsilon/\sqrt{10}$, với $s_\varepsilon$ là độ lệch chuẩn mẫu và $2{,}262=t_{0{,}975;\,9}$. Giả định: các $\varepsilon_j$ độc lập, cùng phân phối và gần phân phối chuẩn.
+\item \textbf{Bootstrap phân vị:} bốc lại 10 giá trị có hoàn lại 1000 lần, tính trung bình mỗi lần rồi lấy phân vị 2,5\% và 97,5\%. Không cần phân phối chuẩn, nhưng vẫn cần các $\varepsilon_j$ độc lập và đại diện được cho tổng thể.
+\end{itemize}
+
+\begin{table*}[t!]
+\centering
+\caption{Sai số tương đối của lớp \texttt{layer4.0.conv2} ($N=4608$) trên 10 hạt giống, với khoảng tin cậy 95\% của trung bình. Nguồn: \texttt{results/khoang\_tin\_cay.csv}, có đủ cả năm lớp.}
+\label{tab:khoangtincay}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Phương án} & \textbf{Trung vị} & \textbf{Trung bình} & \textbf{Khoảng Student} & \textbf{Khoảng bootstrap} \\
+\midrule
+\texttt{naive\_fp32} & $7{,}5\cdot10^{-7}$ & $1{,}3\cdot10^{-6}$ & $[0{,}2;\,2{,}4]\cdot10^{-6}$ & $[0{,}6;\,2{,}3]\cdot10^{-6}$ \\
+\texttt{naive\_fp16} & $4{,}9\cdot10^{-3}$ & $7{,}7\cdot10^{-3}$ & $[0{,}9;\,14{,}4]\cdot10^{-3}$ & $[3{,}5;\,14{,}5]\cdot10^{-3}$ \\
+\texttt{naive\_bf16} & $5{,}1\cdot10^{-2}$ & $6{,}6\cdot10^{-2}$ & $[1{,}2;\,12{,}0]\cdot10^{-2}$ & $[2{,}6;\,11{,}7]\cdot10^{-2}$ \\
+\texttt{pairwise\_fp16} & $9{,}6\cdot10^{-4}$ & $1{,}8\cdot10^{-3}$ & $[0{,}3;\,3{,}3]\cdot10^{-3}$ & $[0{,}7;\,3{,}2]\cdot10^{-3}$ \\
+\texttt{pairwise\_bf16} & $8{,}0\cdot10^{-3}$ & $9{,}6\cdot10^{-3}$ & $[4{,}2;\,15{,}0]\cdot10^{-3}$ & $[5{,}5;\,14{,}5]\cdot10^{-3}$ \\
+\texttt{kahan\_fp16} & $7{,}1\cdot10^{-4}$ & $7{,}6\cdot10^{-4}$ & $[4{,}3;\,10{,}9]\cdot10^{-4}$ & $[5{,}0;\,10{,}2]\cdot10^{-4}$ \\
+\texttt{kahan\_bf16} & $2{,}0\cdot10^{-3}$ & $4{,}1\cdot10^{-3}$ & $[0{,}5;\,7{,}7]\cdot10^{-3}$ & $[1{,}7;\,7{,}4]\cdot10^{-3}$ \\
+\texttt{mixed\_fp16\_fp32} & $5{,}3\cdot10^{-4}$ & $6{,}9\cdot10^{-4}$ & $[1{,}1;\,12{,}8]\cdot10^{-4}$ & $[3{,}2;\,12{,}3]\cdot10^{-4}$ \\
+\texttt{mixed\_bf16\_fp32} & $2{,}3\cdot10^{-3}$ & $4{,}4\cdot10^{-3}$ & $[0{,}6;\,8{,}1]\cdot10^{-3}$ & $[2{,}0;\,7{,}8]\cdot10^{-3}$ \\
+\texttt{mixed\_int8\_fp32} & $1{,}0\cdot10^{-2}$ & $1{,}6\cdot10^{-2}$ & $[0{,}4;\,2{,}7]\cdot10^{-2}$ & $[0{,}7;\,2{,}5]\cdot10^{-2}$ \\
+\texttt{mixed\_int8asym\_fp32} & $1{,}9\cdot10^{-2}$ & $2{,}1\cdot10^{-2}$ & $[0{,}8;\,3{,}3]\cdot10^{-2}$ & $[1{,}2;\,3{,}1]\cdot10^{-2}$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\paragraph{Giả định nào không đúng.} Mẫu số của $\varepsilon=|\hat s-s|/|s|$ là tổng của nhiều số hạng trái dấu, nên thỉnh thoảng $|s|$ rất nhỏ và $\varepsilon$ rất lớn. Phân phối của $\varepsilon$ vì thế lệch phải, không gần chuẩn. Trên 55 trường hợp (11 phương án, 5 lớp), trung bình lớn hơn trung vị ở 53 trường hợp, và 15 khoảng Student có cận dưới âm, điều vô lý với một đại lượng không âm. Khoảng bootstrap không âm và luôn hẹp hơn, nhưng hẹp hơn không có nghĩa là đúng hơn: nếu 10 hạt giống không gặp lần nào $|s|$ rất nhỏ thì bốc lại cũng không tạo ra được. Do đó nhóm so sánh các phương án bằng trung vị (Bảng~\ref{tab:median}) và dùng khoảng tin cậy để xem kết luận nào chắc.
+
+\paragraph{Kết luận nào đứng vững.}
+\begin{itemize}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\item \textbf{Chắc:} \texttt{naive\_fp32} tốt hơn mọi phương án độ chính xác thấp. Trên cả năm lớp, cận trên bootstrap của nó không quá $2{,}3\cdot10^{-6}$, còn cận dưới của các phương án khác ít nhất là $2{,}0\cdot10^{-4}$.
+\item \textbf{Khá chắc:} \texttt{mixed\_fp16\_fp32} tốt hơn \texttt{naive\_fp16} và \texttt{mixed\_bf16\_fp32}. Với mỗi cặp, khoảng bootstrap tách rời ở 4 trên 5 lớp; khoảng Student chỉ tách rời ở 1 lớp với cặp đầu và không lớp nào với cặp sau.
+\item \textbf{Chưa kết luận được:} \texttt{mixed\_fp16\_fp32} và \texttt{kahan\_fp16} có khoảng chồng nhau ở cả 5 lớp với cả hai phương pháp, nên 10 hạt giống chưa đủ để nói phương án nào chính xác hơn.
+\end{itemize}
+
+\paragraph{Phạm vi.} Khoảng tin cậy chỉ phản ánh việc chọn $x$, không bao gồm việc đổi lớp, đổi mô hình hay dùng dữ liệu kích hoạt thật. Phép đo ở $N\ge5\cdot10^4$ chỉ có một hạt giống và thí nghiệm nghịch là dữ liệu cố định, nên không có khoảng tin cậy; khi sai số là \texttt{inf}, trung bình cũng không còn ý nghĩa. Thời gian là trung bình 5 lần chạy sau một lần chạy nháp và phụ thuộc tải của máy, nên chỉ đáng tin ở các chênh lệch lớn.
+
+\section{Hạn chế, dự đoán sai và điều sẽ làm khác}
+
+\subsection{Đối chiếu dự đoán với thực nghiệm}
+
+Đối chiếu các dự đoán trong \texttt{report/du\_doan.md} với kết quả
+thực nghiệm trong \texttt{results/}, nhóm ghi nhận trong Bảng~\ref{tab:pred_vs_exp}.
+
+\begin{table*}[t]
+\centering
+\caption{Đối chiếu dự đoán trước thực nghiệm với kết quả đo được từ \texttt{results/}.}
+\label{tab:pred_vs_exp}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.8cm} >{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{3.6cm} l}
+\toprule
+\textbf{Nội dung} & \textbf{Dự đoán} & \textbf{Thực nghiệm} & \textbf{Đánh giá} \\
+\midrule
+Thứ hạng sai số cộng dồn
+& Mixed $\leq$ Kahan $\leq$ Pairwise $\leq$ Naive
+& Khớp $9/10$ trường hợp
+& Gần khớp \\
+\midrule
+Tỉ lệ $|e_2|/|e_1|$ của Mixed (FP16/BF16)
+& $<1\%$
+& Tối đa $0{,}711\%$ trên $5$ lớp ($2{,}76\%$ tại $N=10^6$)
+& Khớp \\
+\midrule
+Độ dốc log--log thời gian của Mixed (FP16/BF16)
+& $\approx 1$
+& $1{,}001$ / $1{,}002$
+& Khớp \\
+\midrule
+Sai số Kahan khi nuốt số (FP16/BF16)
+& $66{,}50\%$ / $100\%$
+& $66{,}50\%$ / $100\%$
+& Khớp \\
+\midrule
+Sai số Naive BF16 khi $w_i=x_i=300$
+& Cỡ $0{,}39\%$
+& $63{,}59\%$
+& Sai \\
+\midrule
+Khoảng tin cậy Student 95\% của Mixed FP16 và BF16
+& Không chồng nhau
+& Chồng nhau $5/5$ kích thước
+& Sai \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+\noindent\textbf{Nguyên nhân sai lệch.}
+\begin{itemize}
+    \setlength{\itemsep}{1pt}
+    \setlength{\parskip}{0pt}
+
+    \item \textbf{Thứ hạng sai số:} Có thể đảo vị trí cục bộ do thứ tự cộng
+    và sự triệt tiêu ngẫu nhiên của sai số làm tròn.
+
+    \item \textbf{Độ dốc thời gian của Mixed:} Khi cài đặt thống nhất bằng
+    vòng lặp Python trên cùng điều kiện với các phương án khác, độ dốc đạt
+    $1{,}001$--$1{,}002$ ($R^2 \ge 0{,}9990$), khớp hoàn toàn với $O(N)$.
+
+    \item \textbf{Naive BF16:} Dù không tràn số, hiện tượng nuốt
+    số khiến tổng tích luỹ dừng tại $2^{25}$ nên sai số thực tế lên tới $63{,}59\%$.
+
+    \item \textbf{Khoảng tin cậy:} Độ biến thiên giữa các hạt giống
+    lớn hơn dự kiến (CV trung vị toàn mẫu $1{,}22$ so với dự đoán
+    $0{,}6$--$1{,}0$), khiến khoảng tin cậy $t$-Student rộng và dễ chồng nhau hơn.
+\end{itemize}
+
+\subsection{Hạn chế và hướng cải thiện}
+
+\begin{itemize}
+    \setlength{\itemsep}{1pt}
+    \setlength{\parskip}{0pt}
+
+    \item \textbf{Độ chính xác:} Kahan vẫn có thể mất phần bù
+    khi cộng các số có độ lớn chênh lệch đáng kể. Thử sử dụng
+    Kahan--Neumaier hoặc lưu và xử lý biến bù bằng FP32 để hạn chế
+    sai số làm tròn trong bước hiệu chỉnh.
+
+    \item \textbf{Hiệu năng:} Chi phí vòng lặp Python, khởi tạo
+    tensor và gọi hàm có thể làm sai lệch thời gian đo. Có thể
+    triển khai trên GPU và khai thác Tensor Core cho Mixed để
+    đánh giá hiệu năng trên phần cứng chuyên dụng.
+
+    \item \textbf{Độ tin cậy:} Với 10 hạt giống, khoảng tin cậy
+    còn rộng và nhạy cảm với các giá trị sai số lớn. Đề xuất tăng
+    lên 30--100 hạt giống để giảm sai số chuẩn và cải thiện
+    độ ổn định của các ước lượng.
+\end{itemize}
+
+
+\section*{Tuyên bố phân công}
+
+Bảng~\ref{tab:phancong} ghi phần việc của từng thành viên; bản chi tiết ở \texttt{report/phan\_cong.md}. Mỗi người trình bày và trả lời câu hỏi về phương án mình phụ trách. Nhóm có dùng công cụ AI (Claude) để hỗ trợ viết mã đo bổ sung, kiểm thử và biên tập báo cáo; mỗi thành viên chịu trách nhiệm giải thích toàn bộ phần mình đứng tên.
+
+\begin{table}[t!]
+\centering
+\caption{Phân công công việc.}
+\label{tab:phancong}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}L{0.27\columnwidth}L{0.55\columnwidth}l@{}}
+\toprule
+\textbf{Thành viên} & \textbf{Phương án và nhiệm vụ} & \textbf{Mục} \\
+\midrule
+Nguyễn Đình Bách (24110003) & \texttt{naive\_fp16}, \texttt{naive\_bf16}; nuốt số, tách cắt biên và làm tròn, dung lượng tệp & 1, 3 \\
+\addlinespace
+Nguyễn Hoàng Anh Tuấn (24110070) & \texttt{mixed\_*\_fp32}, \texttt{naive\_fp32}; chuẩn đối chứng FP64, lượng tử hoá INT8, tách $e_1$ và $e_2$, khoảng tin cậy & 2, 7 \\
+\addlinespace
+Vương Nhật Hào (24110015) & \texttt{pairwise\_fp16}, \texttt{pairwise\_bf16}; dữ liệu nghịch, độ dốc thời gian, bộ nhớ đỉnh, vẽ hình, kiểm thử & 4, 6 \\
+\addlinespace
+Nguyễn Hữu Khánh (24110029) & \texttt{kahan\_fp16}, \texttt{kahan\_bf16}; \texttt{get\_accumulator}, \texttt{run\_all.py}, tích hợp & 5, 8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+\footnotesize
+\setlength{\itemsep}{1.5pt}
+\setlength{\parskip}{0pt}
+\raggedright
+\bibitem{ieee754} IEEE (2019). \textit{IEEE Standard for Floating-Point Arithmetic}, IEEE Std 754-2019.
+\bibitem{bfloat} D.~Kalamkar và cộng sự (2019). A study of BFLOAT16 for deep learning training. arXiv:1905.12322.
+\bibitem{kahan} W.~Kahan (1965). Further remarks on reducing truncation errors. \textit{Communications of the ACM}, 8(1):40.
+\bibitem{mixed} P.~Micikevicius và cộng sự (2018). Mixed precision training. \textit{ICLR}. arXiv:1710.03740.
+\bibitem{jacob} B.~Jacob và cộng sự (2018). Quantization and training of neural networks for efficient integer-arithmetic-only inference. \textit{CVPR}, 2704--2713.
+\end{thebibliography}
+
+\end{document}
