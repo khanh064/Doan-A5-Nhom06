@@ -95,3 +95,7 @@ fp32_accumulator:
   int8_big_sum_length: 16384   # nghịch: w = x = 1, tổng nguyên INT8 vượt 2^24
   detail_csv: results/fp32acc_chi_tiet_seed.csv
   ci_csv: results/fp32acc_khoang_tin_cay.csv
+
+# Lớp fc: sai số tensor đầu ra và tỉ lệ nhãn trùng với FP32
+lop_fc:
+  so_anh: 128

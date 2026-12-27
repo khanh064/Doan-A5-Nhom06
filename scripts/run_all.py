@@ -16,6 +16,7 @@ from src import metrics
 from src.accumulators import disable_tf32, exact_sum_of_products, get_accumulator, ref_dot_fp64
 from src.data_loader import generate_adversarial_pair, load_flat_slice, load_layer_pairs, load_state_dict
 from src.fp32_accumulator_exp import CSV_COLUMNS, METHOD_SPEC, _write_csv, run_fp32_accumulator
+from src.lop_fc import run_lop_fc
 from src.plotting import generate_all
 
 
@@ -161,7 +162,7 @@ def run_all(cfg):
     large_rows, large_details, slopes = run_large_scale(cfg, state, model_bytes)
     adv_rows, adv_details = run_adversarial(cfg, model_bytes)
     fp_rows, fp_details, fp_ci = run_fp32_accumulator(cfg, state)
-    rows = layer_rows + large_rows + adv_rows + fp_rows
+    rows = layer_rows + large_rows + adv_rows + fp_rows + run_lop_fc(cfg, state, model_bytes)
     write_outputs(cfg, rows, layer_details + large_details + adv_details,
                   intervals, slopes, fp_details, fp_ci)
     return rows
