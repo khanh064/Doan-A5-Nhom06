@@ -9,7 +9,7 @@
 | Thành viên | MSSV | Phương án phụ trách |
 | :--- | :--- | :--- |
 | `Nguyễn Đình Bách` | `24110003` | **LowPrecisionSequential:** `naive_fp16`, `naive_bf16` |
-| `Nguyễn Hoàng Anh Tuấn` | `24110070` | **FP32Accumulator (+ đối chứng FP32):** `mixed_fp16_fp32`, `mixed_bf16_fp32`, `mixed_int8_fp32`, `naive_fp32` |
+| `Nguyễn Hoàng Anh Tuấn` | `24110070` | **FP32Accumulator (+ đối chứng FP32):** `mixed_fp16_fp32`, `mixed_bf16_fp32`, `mixed_int8_fp32`, `mixed_int8asym_fp32`, `naive_fp32` |
 | `Vương Nhật Hào` | `24110015` | **PairwiseSummation:** `pairwise_fp16`, `pairwise_bf16` |
 | `Nguyễn Hữu Khánh` | `24110029` | **KahanSummation:** `kahan_fp16`, `kahan_bf16` |
 
@@ -29,15 +29,19 @@ doan-A5-06/
 │   ├── data_loader.py        # nạp mô hình cục bộ, trích xuất lớp, sinh x
 │   ├── accumulators.py       # naive fp16/fp32, hỗn hợp, pairwise, kahan
 │   ├── metrics.py            # đo sai số, thời gian, bộ nhớ, độ dốc log-log
-│   └── plotting.py           # vẽ biểu đồ kết quả
+│   ├── plotting.py           # vẽ biểu đồ kết quả
+│   ├── fp32_accumulator_exp.py # thí nghiệm chuyên sâu FP32Accumulator
+│   └── lop_fc.py             # đo chất lượng đầu ra mô hình trên lớp fc (128 ảnh)
 ├── scripts/
 │   ├── download_model.py     # tải mô hình một lần (không chạy khi chấm)
 │   └── run_all.py            # điểm vào duy nhất: sinh lại toàn bộ results/
 ├── results/                  # ket_qua.csv, các bảng, các hình, nhật ký chạy
-│   ├── ket_qua.csv           # bảng kết quả chính (đủ 7 cột bắt buộc)
+│   ├── ket_qua.csv           # bảng kết quả chính (đủ 7 cột bắt buộc, 262 dòng)
 │   └── *.png                 # các hình vẽ đưa vào báo cáo
 ├── tests/                    # kiểm thử (pytest -q)
-│   └── test_accumulators.py
+│   ├── test_accumulators.py
+│   ├── test_fp32_accumulator.py
+│   └── test_lop_fc.py
 └── report/                   # báo cáo, slide, du_doan.md, phan_cong.md
     ├── du_doan.md
     ├── phan_cong.md
@@ -82,8 +86,8 @@ Nhom06_DoAn.ipynb
 ## Thời gian chạy đã đo
 
 - **Cấu hình máy đo:** AMD Ryzen 7 7700 (8-Core CPU, Linux / WSL2)
-- **`python scripts/run_all.py --config config.yaml`:** `268.5` giây (~`4.5` phút, gồm 251 dòng kết quả + toàn bộ bảng phụ và hình `.png` — dưới giới hạn `15` phút trên CPU)
-- **`pytest -q`:** `2.11` giây (`35/35` bài kiểm thử đạt — dưới giới hạn `3` phút)
+- **`python scripts/run_all.py --config config.yaml`:** `274.1` giây (~`4.6` phút, gồm 262 dòng kết quả kể cả lớp `fc` + toàn bộ bảng phụ và hình `.png` — dưới giới hạn `15` phút trên CPU)
+- **`pytest -q`:** `2.92` giây (`46/46` bài kiểm thử đạt — dưới giới hạn `3` phút)
 
 ## Thư viện và phiên bản dùng cho phần thuật toán
 
@@ -105,8 +109,9 @@ Nhom06_DoAn.ipynb
 
 - **Kết quả chính của nhóm (`results/sai_so_theo_N.png` & `results/khoang_tin_cay.csv`):** Trên 5 lớp ResNet-18 (trung vị 10 hạt giống), `naive_fp32` đạt sai số tương đối `2.9e-7 – 7.5e-7`; trong nhóm 16-bit, `mixed_fp16_fp32` (`2.9e-4 – 5.3e-4`) và `kahan_fp16` (`2.9e-4 – 7.1e-4`) chính xác nhất, tiếp đến `pairwise_fp16` (`6.9e-4 – 1.1e-3`), còn `naive_fp16` (`2.1e-3 – 4.9e-3`) và `naive_bf16` (`1.5e-2 – 5.4e-2`) tăng sai số mạnh theo $N$ (lên `5.57e-2` và `8.04e-1` tại $N = 10^6$).
 - **Tách nguồn sai số (`results/tach_nguon_sai_so.csv`):** Với `naive` ở `layer4.0.conv2` ($N = 4608$), sai số cộng dồn $|e_2|$ lớn gấp `83×` (FP16) và `12×` (BF16) so với sai số lượng tử hoá & phép nhân $|e_1|$; các phương án `mixed_*_fp32` gần như triệt tiêu hoàn toàn $e_2$, chỉ còn sàn sai số $e_1$.
-- **Độ phức tạp & chi phí (`results/thoi_gian_log_log.png` & `results/tong_hop_do_doc.csv`):** Toàn bộ 11 phương án đạt độ dốc log–log $p \in [0.962;\, 1.022]$ ($R^2 \ge 0.9991$), khớp bậc lý thuyết $O(N)$; tại $N = 10^6$, `naive`/`mixed` mất `~0.98–1.05 s`, `pairwise` mất `~2.04–2.11 s`, `kahan` mất `~2.79–2.87 s`. Dung lượng tệp mô hình thực tế: FP32 `46.83 MB`, FP16/BF16 `23.44 MB` (`50.0%`), INT8 `11.80 MB` (`25.2%`).
-- **Thí nghiệm nghịch (`results/thi_nghiem_nghich.png`):** Ở `nuot_so` (`[2048, 0.4, 0.4, -2048] × 256`), `naive`, `pairwise` (FP16/BF16), `kahan_bf16` và `mixed_int8_fp32` sai `100%`, `kahan_fp16` sai `66.5%`, trong khi `mixed_fp16_fp32` chỉ sai `0.024%`. Ở `tran_fp16` ($w_i = x_i = 300$), toàn bộ nhóm FP16 (kể cả `mixed_fp16_fp32`) tràn `inf`, còn nhóm BF16 chỉ sai `0.124%`.
+- **Độ phức tạp & chi phí (`results/thoi_gian_log_log.png` & `results/tong_hop_do_doc.csv`):** Toàn bộ 11 phương án đạt độ dốc log–log $p \in [0.868;\, 0.990]$ ($R^2 \ge 0.9962$), khớp bậc lý thuyết $O(N)$; tại $N = 10^6$, `naive`/`mixed` mất `~0.95–1.00 s`, `pairwise` mất `~2.01–2.04 s`, `kahan` mất `~2.84 s`. Dung lượng tệp mô hình thực tế: FP32 `46.83 MB`, FP16/BF16 `23.44 MB` (`50.0%`), INT8 `11.80 MB` (`25.2%`).
+- **Thí nghiệm nghịch (`results/thi_nghiem_nghich.png`):** Ở `nuot_so` (`[2048, 0.4, 0.4, -2048] × 256`), `naive`, `pairwise` (FP16/BF16), `kahan_bf16` và `mixed_int8_fp32` sai `100%`, `kahan_fp16` sai `66.5%`, `mixed_int8asym_fp32` sai `21.08` (cắt biên `+2048 -> 127`), trong khi `mixed_fp16_fp32` chỉ sai `0.024%`. Ở `tran_fp16` ($w_i = x_i = 300$), toàn bộ nhóm FP16 (kể cả `mixed_fp16_fp32`) tràn `inf`, còn nhóm BF16 chỉ sai `0.124%`.
+- **Chất lượng đầu ra mô hình (`ma_tran:fc` trong `results/ket_qua.csv`, 128 ảnh tổng hợp):** Tỉ lệ trùng nhãn với FP32 đạt `100%` ở `mixed_fp16_fp32`, `mixed_bf16_fp32`, `kahan_fp16`, `pairwise_fp16`; `99.2%` ở `kahan_bf16`; `98.4%` ở `naive_fp16` và `pairwise_bf16`; `96.9%` / `93.8%` ở INT8 bất đối xứng / đối xứng; thấp nhất `84.4%` ở `naive_bf16`.
 
 ## Hạn chế đã biết
 

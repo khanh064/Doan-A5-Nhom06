@@ -10,8 +10,8 @@
 - [x] Cấu trúc thư mục chuẩn (`data/`, `src/`, `scripts/`, `results/`, `tests/`, `report/`), `src/__init__.py`, `config.yaml`, `report/phan_cong.md`.
 - [x] Chốt & đóng băng **`report/du_doan.md`** (đủ cả 4 thành viên, không sửa sau khi chạy số liệu).
 - [x] Hoàn thiện toàn bộ **`src/`**: `data_loader.py`, `accumulators.py` (cả 11 phương án thống nhất vòng lặp Python PyTorch CPU), `metrics.py` (9/9 hàm), `plotting.py` (11 màu + 4 marker riêng, legend ngoài lề phải), `fp32_accumulator_exp.py`.
-- [x] Hoàn thiện **`scripts/run_all.py`** và sinh toàn bộ **`results/`** (`ket_qua.csv` 251 dòng đủ 7 cột, `khoang_tin_cay.csv`, `tach_nguon_sai_so.csv`, `tong_hop_do_doc.csv`, 3 hình `.png` trong `292.5 s` < 15 phút).
-- [x] Hoàn thiện **`tests/test_accumulators.py`** và `tests/test_fp32_accumulator.py` (`pytest -q`: **35/35 passed** trong `2.34 s`).
+- [x] Hoàn thiện **`scripts/run_all.py`** và sinh toàn bộ **`results/`** (`ket_qua.csv` 262 dòng đủ 7 cột kể cả `ma_tran:fc`, `khoang_tin_cay.csv`, `tach_nguon_sai_so.csv`, `tong_hop_do_doc.csv`, 3 hình `.png` trong `274.1 s` < 15 phút).
+- [x] Hoàn thiện **`tests/test_accumulators.py`**, `tests/test_fp32_accumulator.py` và `tests/test_lop_fc.py` (`pytest -q`: **46/46 passed** trong `2.92 s`).
 - [x] Tạo sổ tay Jupyter **`Nhom06_DoAn.ipynb`** (đã kiểm thử chạy sạch toàn bộ các cell).
 - [x] Ghim phiên bản chính xác trong **`requirements.txt`** (`pytest==9.2.0`, `matplotlib==3.11.2`, ...) và điền số liệu thật vào **`README.md`** (chờ Khánh điền thêm mục *Hạn chế đã biết*).
 
@@ -29,6 +29,6 @@
 
 ## 3. Tự kiểm cuối cùng trước `23:59` ngày 27/12/2026
 - [x] Kiểm tra mọi con số trong `report/bao_cao.tex`, `report/slide.tex`, `README.md` khớp 100% với bản `results/` cuối cùng.
-- [x] Chạy `pytest -q` pass sạch toàn bộ (`35 passed in 2.11s` < 3 phút).
+- [x] Chạy `pytest -q` pass sạch toàn bộ (`46 passed in 2.92s` < 3 phút).
 - [x] Không có đường dẫn tuyệt đối, không truy cập mạng khi chạy `run_all.py` / `Nhom06_DoAn.ipynb`.
 - [ ] `git add` & `git push` toàn bộ (kèm `results/` và `Nhom06_BaoCao.pdf`), kiểm tra repo ở chế độ **Public** và dán link vào **cột L trước 23:59 ngày 27/12/2026** (không commit thêm sau hạn).
