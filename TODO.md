@@ -17,20 +17,18 @@
 
 ---
 
-## 2. Hoàn thiện báo cáo & chốt nộp (26–27/12/2026)
-- [ ] Hoàn thiện báo cáo LaTeX (chuyển `results/bao_cao.tex` $\to$ `report/bao_cao.tex`) và xuất **`Nhom06_BaoCao.pdf`**:
-  - [x] Mục 1 & Mục 3 (Bách)
-  - [x] Mục 4 & Mục 6 (Hào)
-  - [ ] Mục 2 & Mục 7 (Tuấn)
-  - [ ] Mục 5 & Mục 8 (Khánh)
-- [ ] Điền nốt mục **Hạn chế đã biết** trong `README.md` (Khánh).
-- [ ] Xoá file nháp `tests/view_model.py` và xoá bản nháp `results/bao_cao.tex` sau khi chuyển sang `report/`.
-- [ ] Mở **`Nhom06_DoAn.ipynb`** chạy *Restart & Run All* + **Save** để lưu sẵn bảng & hình hiển thị trên GitHub.
+## 2. Hoàn thiện báo cáo & chốt nộp (27/12/2026)
+- [x] Hoàn thiện báo cáo LaTeX 2 cột (`report/bao_cao.tex` đủ cả 8 mục, đồng bộ 100% số liệu `results/`).
+- [x] Hoàn thiện slide thuyết trình 10 trang (`report/slide.tex`).
+- [x] Hoàn thiện mục **Hạn chế đã biết** và đồng bộ số liệu trong `README.md`.
+- [x] Xoá file nháp `tests/view_model.py` và mở theo dõi thư mục `results/` trong `.gitignore`.
+- [x] Chạy *Restart & Run All* + **Save** sổ tay **`Nhom06_DoAn.ipynb`** (`exec = 1..9`, `0` lỗi, lưu sẵn đủ 3 biểu đồ & bảng).
+- [ ] Biên dịch `report/bao_cao.tex` trên Overleaf và lưu bản PDF thành **`Nhom06_BaoCao.pdf`** ở thư mục gốc repo.
 
 ---
 
 ## 3. Tự kiểm cuối cùng trước `23:59` ngày 27/12/2026
-- [ ] Kiểm tra mọi con số trong **`Nhom06_BaoCao.pdf`** khớp 100% với bản `results/` cuối cùng trên repo.
-- [ ] Chạy `pytest -q` pass sạch toàn bộ trong `< 3` phút.
-- [ ] Không có đường dẫn tuyệt đối, không truy cập mạng khi chạy `run_all.py` / `Nhom06_DoAn.ipynb`.
-- [ ] Repo Git ở chế độ **Public**, không chứa `.venv/`, `__pycache__/`, `.pytest_cache/`, đã dán link vào **cột L trước 23:59 ngày 27/12/2026** (không commit thêm sau hạn).
+- [x] Kiểm tra mọi con số trong `report/bao_cao.tex`, `report/slide.tex`, `README.md` khớp 100% với bản `results/` cuối cùng.
+- [x] Chạy `pytest -q` pass sạch toàn bộ (`35 passed in 2.11s` < 3 phút).
+- [x] Không có đường dẫn tuyệt đối, không truy cập mạng khi chạy `run_all.py` / `Nhom06_DoAn.ipynb`.
+- [ ] `git add` & `git push` toàn bộ (kèm `results/` và `Nhom06_BaoCao.pdf`), kiểm tra repo ở chế độ **Public** và dán link vào **cột L trước 23:59 ngày 27/12/2026** (không commit thêm sau hạn).

@@ -16,6 +16,8 @@
 ## Cây thư mục
 ```text
 doan-A5-06/
+├── Nhom06_DoAn.ipynb         # sổ tay trình bày chạy sạch từ đầu tới cuối
+├── Nhom06_BaoCao.pdf         # báo cáo cuối kỳ (xuất từ report/bao_cao.tex)
 ├── README.md                 # cách cài, cách chạy, thời gian chạy, kết quả chính
 ├── requirements.txt          # mọi gói Python kèm phiên bản
 ├── config.yaml               # mọi tham số và hạt giống ngẫu nhiên
@@ -36,11 +38,11 @@ doan-A5-06/
 │   └── *.png                 # các hình vẽ đưa vào báo cáo
 ├── tests/                    # kiểm thử (pytest -q)
 │   └── test_accumulators.py
-└── report/                   # báo cáo, du_doan.md, phan_cong.md
+└── report/                   # báo cáo, slide, du_doan.md, phan_cong.md
     ├── du_doan.md
     ├── phan_cong.md
-    ├── bao_cao.tex           
-    └── bao_cao.pdf           # bản PDF xuất ra
+    ├── bao_cao.tex
+    └── slide.tex             # slide thuyết trình bảo vệ (10 trang, 16:9)
 ```
 
 ## Cách cài đặt
@@ -80,8 +82,8 @@ Nhom06_DoAn.ipynb
 ## Thời gian chạy đã đo
 
 - **Cấu hình máy đo:** AMD Ryzen 7 7700 (8-Core CPU, Linux / WSL2)
-- **`python scripts/run_all.py --config config.yaml`:** `292.5` giây (~`4.9` phút, gồm 251 dòng kết quả + toàn bộ bảng phụ và hình `.png` — dưới giới hạn `15` phút trên CPU)
-- **`pytest -q`:** `2.34` giây (`35/35` bài kiểm thử đạt — dưới giới hạn `3` phút)
+- **`python scripts/run_all.py --config config.yaml`:** `268.5` giây (~`4.5` phút, gồm 251 dòng kết quả + toàn bộ bảng phụ và hình `.png` — dưới giới hạn `15` phút trên CPU)
+- **`pytest -q`:** `2.11` giây (`35/35` bài kiểm thử đạt — dưới giới hạn `3` phút)
 
 ## Thư viện và phiên bản dùng cho phần thuật toán
 
@@ -103,12 +105,14 @@ Nhom06_DoAn.ipynb
 
 - **Kết quả chính của nhóm (`results/sai_so_theo_N.png` & `results/khoang_tin_cay.csv`):** Trên 5 lớp ResNet-18 (trung vị 10 hạt giống), `naive_fp32` đạt sai số tương đối `2.9e-7 – 7.5e-7`; trong nhóm 16-bit, `mixed_fp16_fp32` (`2.9e-4 – 5.3e-4`) và `kahan_fp16` (`2.9e-4 – 7.1e-4`) chính xác nhất, tiếp đến `pairwise_fp16` (`6.9e-4 – 1.1e-3`), còn `naive_fp16` (`2.1e-3 – 4.9e-3`) và `naive_bf16` (`1.5e-2 – 5.4e-2`) tăng sai số mạnh theo $N$ (lên `5.57e-2` và `8.04e-1` tại $N = 10^6$).
 - **Tách nguồn sai số (`results/tach_nguon_sai_so.csv`):** Với `naive` ở `layer4.0.conv2` ($N = 4608$), sai số cộng dồn $|e_2|$ lớn gấp `83×` (FP16) và `12×` (BF16) so với sai số lượng tử hoá & phép nhân $|e_1|$; các phương án `mixed_*_fp32` gần như triệt tiêu hoàn toàn $e_2$, chỉ còn sàn sai số $e_1$.
-- **Độ phức tạp & chi phí (`results/thoi_gian_log_log.png` & `results/tong_hop_do_doc.csv`):** Toàn bộ 11 phương án đạt độ dốc log–log $p \in [0.931;\, 1.005]$ ($R^2 \ge 0.9985$), khớp bậc lý thuyết $O(N)$; tại $N = 10^6$, `naive`/`mixed` mất `~0.98–1.04 s`, `pairwise` mất `~2.05–2.14 s`, `kahan` mất `~2.83–2.85 s`. Dung lượng tệp mô hình thực tế: FP32 `46.83 MB`, FP16/BF16 `23.44 MB` (`50.0%`), INT8 `11.80 MB` (`25.2%`).
+- **Độ phức tạp & chi phí (`results/thoi_gian_log_log.png` & `results/tong_hop_do_doc.csv`):** Toàn bộ 11 phương án đạt độ dốc log–log $p \in [0.962;\, 1.022]$ ($R^2 \ge 0.9991$), khớp bậc lý thuyết $O(N)$; tại $N = 10^6$, `naive`/`mixed` mất `~0.98–1.05 s`, `pairwise` mất `~2.04–2.11 s`, `kahan` mất `~2.79–2.87 s`. Dung lượng tệp mô hình thực tế: FP32 `46.83 MB`, FP16/BF16 `23.44 MB` (`50.0%`), INT8 `11.80 MB` (`25.2%`).
 - **Thí nghiệm nghịch (`results/thi_nghiem_nghich.png`):** Ở `nuot_so` (`[2048, 0.4, 0.4, -2048] × 256`), `naive`, `pairwise` (FP16/BF16), `kahan_bf16` và `mixed_int8_fp32` sai `100%`, `kahan_fp16` sai `66.5%`, trong khi `mixed_fp16_fp32` chỉ sai `0.024%`. Ở `tran_fp16` ($w_i = x_i = 300$), toàn bộ nhóm FP16 (kể cả `mixed_fp16_fp32`) tràn `inf`, còn nhóm BF16 chỉ sai `0.124%`.
 
 ## Hạn chế đã biết
 
-- *(Khánh bổ sung sau khi hoàn thiện Mục 8 báo cáo — đồng bộ với `report/du_doan.md`.)*
+- **Độ chính xác của Kahan thuần 16-bit:** Thuật toán Kahan chuẩn vẫn mất phần bù khi gặp bước nhảy $|v| > |s|$ (sai `66.50%` trên `adversarial:nuot_so` với FP16 và `100%` với BF16); có thể khắc phục bằng biến thể Kahan–Neumaier hoặc lưu biến bù $c$ bằng FP32.
+- **Môi trường đo hiệu năng:** Thí nghiệm chạy thống nhất bằng vòng lặp Python trên CPU x86 để so sánh công bằng về thuật toán nên chưa phản ánh tăng tốc phần cứng của FP16/BF16 trên GPU có Tensor Core; thời gian đo cũng có dao động nhẹ tuỳ tải máy.
+- **Định lượng bất định:** Với 10 hạt giống, phân bố sai số tương đối lệch phải mạnh (`CV` trung vị `1.22`), khiến `15/55` khoảng tin cậy *t-Student* có cận dưới âm và chưa đủ phân tách `mixed_fp16_fp32` với `kahan_fp16`; cần tăng lên 30–100 hạt giống và kiểm chứng thêm trên dữ liệu kích hoạt thực tế.
 
 
 

@@ -269,20 +269,20 @@ Mỗi số hạng chịu nhiều nhất $N-1$ thừa số làm tròn. Theo bổ 
 \toprule
 \textbf{Phương án} & \textbf{Lý thuyết} & \textbf{Độ dốc ($p$)} & \textbf{$R^2$} & \textbf{$T(10^6)$ (s)} & \textbf{Dung lượng (byte)} \\
 \midrule
-\texttt{naive\_fp32}       & $O(N)$ & 1.016 & 0.9996 & 1.085 & 46,833,419 \\
-\texttt{naive\_fp16}       & $O(N)$ & 0.993 & 0.9991 & 0.998 & 23,435,211 \\
-\texttt{naive\_bf16}       & $O(N)$ & 0.996 & 0.9992 & 1.051 & 23,435,211 \\
-\texttt{mixed\_fp16\_fp32} & $O(N)$ & 1.001 & 0.9993 & 1.015 & 23,435,211 \\
-\texttt{mixed\_bf16\_fp32} & $O(N)$ & 1.002 & 0.9990 & 1.077 & 23,435,211 \\
-\texttt{mixed\_int8\_fp32} & $O(N)$ & 0.995 & 0.9994 & 1.005 & 11,802,784 \\
-\texttt{pairwise\_fp16}    & $O(N)$ & 0.992 & 0.9998 & 2.185 & 23,435,211 \\
-\texttt{kahan\_fp16}       & $O(N)$ & 0.958 & 0.9993 & 2.955 & 23,435,211 \\
+\texttt{naive\_fp32}       & $O(N)$ & 1.000 & 0.9999 & 0.984 & 46,833,419 \\
+\texttt{naive\_fp16}       & $O(N)$ & 0.962 & 0.9994 & 1.014 & 23,435,211 \\
+\texttt{naive\_bf16}       & $O(N)$ & 1.015 & 0.9996 & 1.040 & 23,435,211 \\
+\texttt{mixed\_fp16\_fp32} & $O(N)$ & 1.022 & 0.9991 & 1.048 & 23,435,211 \\
+\texttt{mixed\_bf16\_fp32} & $O(N)$ & 1.017 & 0.9997 & 1.009 & 23,435,211 \\
+\texttt{mixed\_int8\_fp32} & $O(N)$ & 1.001 & 0.9997 & 0.985 & 11,802,784 \\
+\texttt{pairwise\_fp16}    & $O(N)$ & 1.000 & 0.9997 & 2.110 & 23,435,211 \\
+\texttt{kahan\_fp16}       & $O(N)$ & 0.962 & 0.9999 & 2.787 & 23,435,211 \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
 \paragraph{Nhận xét và giải thích chênh lệch.}
-Kết quả hồi quy trên thang log--log cho độ dốc $p \in [0{,}958;\, 1{,}016]$ với $R^2 \ge 0{,}9988$ trên cả $11$ phương án, khẳng định cả bốn nhóm thuật toán đều tuân theo độ phức tạp tuyến tính $O(N)$. Độ lệch nhỏ quanh $1{,}0$ bắt nguồn từ chi phí phụ cố định (cấp phát tensor, ép kiểu) ở kích cỡ nhỏ, còn ở kích cỡ lớn ($N = 10^6$) có thêm chi phí truy cập bộ nhớ/cache. Trên Hình~\ref{fig:time_loglog}, ba dải đường thẳng gần như song song phản ánh đúng sự khác biệt về hằng số ẩn: \texttt{kahan} chậm nhất ($2{,}955$ s) do mỗi lần lặp thực hiện $4$ phép cộng/trừ, \texttt{pairwise} ở giữa ($2{,}185$ s) do phải chịu thêm chi phí khởi tạo danh sách trung gian ở từng tầng, và \texttt{naive}/\texttt{mixed} nhanh nhất ($0{,}998$--$1{,}085$ s). Đáng chú ý, thời gian của \texttt{naive\_fp16} ($0{,}998$ s), \texttt{naive\_bf16} ($1{,}051$ s) và \texttt{naive\_fp32} ($1{,}085$ s) gần như tương đương nhau (không tăng tốc gấp đôi như trên GPU có Tensor Core), vì trên CPU x86 phép cộng hai số scalar FP16/BF16 trong mã nguồn PyTorch phải chuyển đổi sang FP32 để cộng rồi ép ngược lại\footnote{Mã nguồn PyTorch \texttt{torch/headeronly/util/Half.h} (dòng 501): \url{https://github.com/pytorch/pytorch/blob/main/torch/headeronly/util/Half.h\#L501}}. Về lưu trữ thực tế, FP16 và BF16 giảm đúng $50{,}0\%$ dung lượng tệp ($23{,}44$ MB), còn INT8 giảm $74{,}8\%$ ($11{,}80$ MB) so với FP32 ($46{,}83$ MB).
+Kết quả hồi quy trên thang log--log cho độ dốc $p \in [0{,}962;\, 1{,}022]$ với $R^2 \ge 0{,}9991$ trên cả $11$ phương án, khẳng định cả bốn nhóm thuật toán đều tuân theo độ phức tạp tuyến tính $O(N)$. Độ lệch nhỏ quanh $1{,}0$ bắt nguồn từ chi phí phụ cố định (cấp phát tensor, ép kiểu) ở kích cỡ nhỏ, còn ở kích cỡ lớn ($N = 10^6$) có thêm chi phí truy cập bộ nhớ/cache. Trên Hình~\ref{fig:time_loglog}, ba dải đường thẳng gần như song song phản ánh đúng sự khác biệt về hằng số ẩn: \texttt{kahan} chậm nhất ($2{,}787$ s) do mỗi lần lặp thực hiện $4$ phép cộng/trừ, \texttt{pairwise} ở giữa ($2{,}110$ s) do phải chịu thêm chi phí khởi tạo danh sách trung gian ở từng tầng, và \texttt{naive}/\texttt{mixed} nhanh nhất ($0{,}984$--$1{,}048$ s). Đáng chú ý, thời gian của \texttt{naive\_fp32} ($0{,}984$ s), \texttt{naive\_fp16} ($1{,}014$ s) và \texttt{naive\_bf16} ($1{,}040$ s) gần như tương đương nhau (không tăng tốc gấp đôi như trên GPU có Tensor Core), vì trên CPU x86 phép cộng hai số scalar FP16/BF16 trong mã nguồn PyTorch phải chuyển đổi sang FP32 để cộng rồi ép ngược lại\footnote{Mã nguồn PyTorch \texttt{torch/headeronly/util/Half.h} (dòng 501): \url{https://github.com/pytorch/pytorch/blob/main/torch/headeronly/util/Half.h\#L501}}. Về lưu trữ thực tế, FP16 và BF16 giảm đúng $50{,}0\%$ dung lượng tệp ($23{,}44$ MB), còn INT8 giảm $74{,}8\%$ ($11{,}80$ MB) so với FP32 ($46{,}83$ MB).
 \section{Ưu điểm và nhược điểm}
 
 \begin{table*}[t!]
@@ -307,7 +307,7 @@ số học (kết quả được tổng hợp từ \texttt{results/ket\_qua.csv}
 \texttt{naive\_fp16/bf16}
 &
 Thời gian thực thi nhanh, nhanh hơn Kahan trong
-\textbf{22/22} trường hợp (tối đa $1{,}051$ giây tại $N=10^6$).
+\textbf{22/22} trường hợp (tối đa $1{,}040$ giây tại $N=10^6$).
 Bộ nhớ đỉnh thấp hơn Pairwise khoảng \textbf{33\%}
 ($80{,}00$ MB so với $120{,}17$ MB tại $N=10^6$) và không lớn hơn
 Kahan trong \textbf{22/22} trường hợp.
@@ -322,7 +322,7 @@ sai số lên tới 100\% ở cả FP16 và BF16.
 \texttt{mixed\_fp16/bf16\_}\newline\texttt{fp32}
 &
 \textbf{Sai số trung bình thấp nhất (0,575\%)}.
-Thời gian thực thi ngang Naive (tối đa $1{,}077$ giây tại $N=10^6$),
+Thời gian thực thi ngang Naive (tối đa $1{,}048$ giây tại $N=10^6$),
 bộ nhớ đỉnh tương đương Naive (tối đa $80{,}00$ MB) và giảm 50\%
 dung lượng lưu trữ mô hình ($23{,}44$ MB so với FP32).
 &
@@ -338,8 +338,8 @@ khiến sai số bằng vô cực.
 &
 Sai số trung bình đạt \textbf{10,56\%}, thấp hơn đáng kể
 so với Naive. Thời gian thực thi ở mức trung bình,
-tại $N=200\,000$ với FP16 mất $0{,}445$ giây
-(tối đa $2{,}225$ giây tại $N=10^6$).
+tại $N=200\,000$ với FP16 mất $0{,}424$ giây
+(tối đa $2{,}110$ giây tại $N=10^6$).
 &
 \textbf{Tiêu tốn bộ nhớ đỉnh nhiều nhất trong 22/22 trường hợp},
 cao hơn Naive khoảng 50\%, đạt tới $120{,}17$ MB tại $N=10^6$.
@@ -356,7 +356,7 @@ và Pairwise. Bộ nhớ bổ sung rất thấp,
 tăng không quá $0{,}69\%$ so với Naive (tối đa $80{,}00$ MB).
 &
 \textbf{Thời gian thực thi cao nhất trong 21/22 trường hợp},
-lên tới $2{,}955$ giây tại $N=10^6$. Hiệu quả giảm sai số còn hạn chế
+lên tới $2{,}870$ giây tại $N=10^6$. Hiệu quả giảm sai số còn hạn chế
 trong bài toán nuốt số, với sai số
 \textbf{66,50\% ở FP16 và 100\% ở BF16}.
 \\
@@ -401,11 +401,11 @@ Từ số liệu đo được trong \texttt{results/ket\_qua.csv} và \texttt{re
 \midrule
 Dải động nhỏ ($6{,}1\times 10^{-5} \le |w_i x_i| \le 65{,}504$), $N$ lớn &
 \texttt{mixed\_fp16\_fp32} &
-Tại $N = 10^6$: sai số $4{,}43\times 10^{-4}$ (thấp hơn \texttt{naive\_fp16} $126\times$: $5{,}57\times 10^{-2}$); thời gian $1{,}015$ s (ngang \texttt{naive\_fp16}: $0{,}998$ s); dung lượng mô hình $23{,}44$ MB (giảm $50\%$ so với FP32: $46{,}83$ MB). \\
+Tại $N = 10^6$: sai số $4{,}43\times 10^{-4}$ (thấp hơn \texttt{naive\_fp16} $126\times$: $5{,}57\times 10^{-2}$); thời gian $1{,}048$ s (ngang \texttt{naive\_fp16}: $1{,}014$ s); dung lượng mô hình $23{,}44$ MB (giảm $50\%$ so với FP32: $46{,}83$ MB). \\
 \midrule
 Dải động rộng vượt giới hạn FP16 ($\max|w_i x_i| > 65{,}504$ hoặc $< 6{,}1\times 10^{-5}$) &
 \texttt{mixed\_bf16\_fp32} &
-Ở \texttt{adversarial:tran\_fp16} ($300\times 300 = 90{,}000$), mọi phương án FP16 (kể cả \texttt{mixed\_fp16\_fp32}) đều tràn \texttt{inf}, còn \texttt{mixed\_bf16\_fp32} đạt sai số chỉ $1{,}24\times 10^{-3}$, thời gian $1{,}077$ s tại $N = 10^6$ và vẫn giảm $50\%$ dung lượng ($23{,}44$ MB). \\
+Ở \texttt{adversarial:tran\_fp16} ($300\times 300 = 90{,}000$), mọi phương án FP16 (kể cả \texttt{mixed\_fp16\_fp32}) đều tràn \texttt{inf}, còn \texttt{mixed\_bf16\_fp32} đạt sai số chỉ $1{,}24\times 10^{-3}$, thời gian $1{,}009$ s tại $N = 10^6$ và vẫn giảm $50\%$ dung lượng ($23{,}44$ MB). \\
 \midrule
 Số điều kiện của tổng lớn ($\kappa = \frac{\sum |w_i x_i|}{|\sum w_i x_i|} \gg 1$, triệt tiêu mạnh gần $0$) &
 \texttt{naive\_fp32} &
@@ -413,12 +413,12 @@ Tại mốc $N = 2\times 10^5$ (nơi $|s|$ nhỏ): \texttt{naive\_fp16} sai $86{
 \midrule
 Dữ liệu phân bố đều, không có ngoại lai lớn ($\max|w|/\mathrm{std}(w)$ thấp), cần nén tối đa dung lượng lưu trữ &
 \texttt{mixed\_int8\_fp32} &
-Dung lượng mô hình chỉ còn $11{,}80$ MB (giảm $74{,}8\%$ so với FP32: $46{,}83$ MB; bằng một nửa FP16/BF16), thời gian $1{,}005$ s tại $N = 10^6$; đánh đổi bằng sai số cao hơn ($3{,}19\times 10^{-2}$ tại $N = 10^6$; trung vị $1{,}04\%$--$1{,}94\%$ trên $5$ lớp) và sụp đổ ($100\%$) nếu có ngoại lai lớn. \\
+Dung lượng mô hình chỉ còn $11{,}80$ MB (giảm $74{,}8\%$ so với FP32: $46{,}83$ MB; bằng một nửa FP16/BF16), thời gian $0{,}985$ s tại $N = 10^6$; đánh đổi bằng sai số cao hơn ($3{,}19\times 10^{-2}$ tại $N = 10^6$; trung vị $1{,}04\%$--$1{,}94\%$ trên $5$ lớp) và sụp đổ ($100\%$) nếu có ngoại lai lớn. \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-\noindent\textit{Ghi chú:} Chỉ nên chọn \texttt{pairwise\_fp16} (sai số $3{,}55\times 10^{-4}$, $2{,}185$ s tại $N=10^6$) hoặc \texttt{kahan\_fp16} ($3{,}82\times 10^{-4}$, $2{,}955$ s) khi phần cứng bắt buộc tích luỹ thuần $16$-bit không có thanh ghi FP32.
+\noindent\textit{Ghi chú:} Chỉ nên chọn \texttt{pairwise\_fp16} (sai số $3{,}55\times 10^{-4}$, $2{,}110$ s tại $N=10^6$) hoặc \texttt{kahan\_fp16} ($3{,}82\times 10^{-4}$, $2{,}787$ s) khi phần cứng bắt buộc tích luỹ thuần $16$-bit không có thanh ghi FP32.
 
 \subsection{Thí nghiệm nghịch}
 Để kiểm chứng giới hạn và tìm tình huống khiến các phương án vốn hoạt động tốt trên trọng số ResNet-18 bị thất bại, nhóm xây dựng hai bộ dữ liệu đối kháng có cùng độ dài $N = 1024$:
@@ -516,7 +516,7 @@ Tỉ lệ $|e_2|/|e_1|$ của Mixed (FP16/BF16)
 \midrule
 Độ dốc log--log thời gian của Mixed (FP16/BF16)
 & $\approx 1$
-& $1{,}001$ / $1{,}002$
+& $1{,}022$ / $1{,}017$
 & Khớp \\
 \midrule
 Sai số Kahan khi nuốt số (FP16/BF16)
@@ -548,7 +548,7 @@ Khoảng tin cậy Student 95\% của Mixed FP16 và BF16
 
     \item \textbf{Độ dốc thời gian của Mixed:} Khi cài đặt thống nhất bằng
     vòng lặp Python trên cùng điều kiện với các phương án khác, độ dốc đạt
-    $1{,}001$--$1{,}002$ ($R^2 \ge 0{,}9990$), khớp hoàn toàn với $O(N)$.
+    $1{,}017$--$1{,}022$ ($R^2 \ge 0{,}9991$), khớp hoàn toàn với $O(N)$.
 
     \item \textbf{Naive BF16:} Dù không tràn số, hiện tượng nuốt
     số khiến tổng tích luỹ dừng tại $2^{25}$ nên sai số thực tế lên tới $63{,}59\%$.
