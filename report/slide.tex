@@ -12,6 +12,7 @@
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{graphicx}
+\graphicspath{{../results/}{results/}{./}}
 \usepackage{xcolor}
 
 \usetheme{Madrid}
@@ -203,19 +204,19 @@
         \toprule
         \textbf{Phương án} & \textbf{Độ dốc $p$} & \textbf{$T(10^6)$ (s)} & \textbf{Mô hình} \\
         \midrule
-        \texttt{naive\_fp32}       & $0{,}868$ & $0{,}947$ & $46{,}83$ MB \\
-        \texttt{naive\_fp16}       & $0{,}971$ & $0{,}964$ & $23{,}44$ MB \\
-        \texttt{mixed\_fp16\_fp32} & $0{,}956$ & $0{,}984$ & $23{,}44$ MB \\
-        \texttt{mixed\_int8\_fp32} & $0{,}986$ & $0{,}974$ & $11{,}80$ MB \\
-        \texttt{pairwise\_fp16}    & $0{,}962$ & $2{,}041$ & $23{,}44$ MB \\
-        \texttt{kahan\_fp16}       & $0{,}951$ & $2{,}840$ & $23{,}44$ MB \\
+        \texttt{naive\_fp32}       & $0{,}872$ & $0{,}977$ & $46{,}83$ MB \\
+        \texttt{naive\_fp16}       & $1{,}014$ & $0{,}993$ & $23{,}44$ MB \\
+        \texttt{mixed\_fp16\_fp32} & $1{,}011$ & $0{,}989$ & $23{,}44$ MB \\
+        \texttt{mixed\_int8\_fp32} & $0{,}999$ & $0{,}982$ & $11{,}80$ MB \\
+        \texttt{pairwise\_fp16}    & $0{,}986$ & $2{,}049$ & $23{,}44$ MB \\
+        \texttt{kahan\_fp16}       & $0{,}993$ & $2{,}833$ & $23{,}44$ MB \\
         \bottomrule
         \end{tabular}
         \vspace{5pt}
         \footnotesize
         \begin{itemize}
             \setlength{\itemsep}{2pt}
-            \item \textbf{Khớp $O(N)$:} $p \in [0{,}868;\,0{,}990]$, $R^2 \ge 0{,}9962$.
+            \item \textbf{Khớp $O(N)$:} $p \in [0{,}872;\,1{,}014]$, $R^2 \ge 0{,}9926$.
             \item \textbf{3 dải song song:} \texttt{kahan} chậm nhất ($4N$ phép tính), \texttt{pairwise} ở giữa (tạo \texttt{list} tầng, bộ nhớ đỉnh $120{,}2$ MB vs $80{,}0$ MB), \texttt{naive}/\texttt{mixed} nhanh nhất.
             \item \textbf{CPU x86:} FP16 $\approx$ FP32 vì PyTorch ép FP16 $\to$ FP32 để cộng rồi ép lại (\texttt{Half.h\#L501}).
             \item \textbf{Nén lưu trữ:} FP16/BF16 giảm $50{,}0\%$; INT8 giảm $74{,}8\%$.
@@ -233,11 +234,11 @@
 \midrule
 Dải động nhỏ ($6{,}1\cdot 10^{-5} \le |w_i x_i| \le 65\,504$), $N$ lớn &
 \texttt{mixed\_fp16\_fp32} &
-Tại $N=10^6$: sai số $4{,}43\cdot 10^{-4}$ (thấp hơn \texttt{naive\_fp16} $126\times$: $5{,}57\cdot 10^{-2}$), thời gian $0{,}984$ s (ngang \texttt{naive}), giảm $50\%$ dung lượng ($23{,}44$ MB). \\
+Tại $N=10^6$: sai số $4{,}43\cdot 10^{-4}$ (thấp hơn \texttt{naive\_fp16} $126\times$: $5{,}57\cdot 10^{-2}$), thời gian $0{,}989$ s (ngang \texttt{naive}), giảm $50\%$ dung lượng ($23{,}44$ MB). \\
 \midrule
 Dải động rộng vượt giới hạn FP16 ($\max|w_i x_i| > 65\,504$) &
 \texttt{mixed\_bf16\_fp32} &
-Ở \texttt{tran\_fp16} ($90\,000$), toàn bộ nhóm FP16 tràn \texttt{inf}; \texttt{mixed\_bf16\_fp32} chỉ sai $1{,}24\cdot 10^{-3}$, chạy $0{,}979$ s, vẫn giảm $50\%$ dung lượng. \\
+Ở \texttt{tran\_fp16} ($90\,000$), toàn bộ nhóm FP16 tràn \texttt{inf}; \texttt{mixed\_bf16\_fp32} chỉ sai $1{,}24\cdot 10^{-3}$, chạy $0{,}985$ s, vẫn giảm $50\%$ dung lượng. \\
 \midrule
 Số điều kiện tổng lớn ($\kappa = \frac{\sum|w_i x_i|}{|\sum w_i x_i|} \gg 1$) &
 \texttt{naive\_fp32} &
@@ -245,14 +246,14 @@ Tại $N=2\cdot 10^5$: \texttt{naive\_fp16} sai $86{,}2\%$, \texttt{mixed\_fp16\
 \midrule
 Phân bố đều, không ngoại lai lớn, cần nén tối đa &
 \texttt{mixed\_int8\_fp32} &
-Dung lượng chỉ $11{,}80$ MB (giảm $74{,}8\%$ so với FP32), thời gian $0{,}974$ s; đánh đổi sai số $1$--$3\%$ và sụp đổ ($100\%$) khi có ngoại lai lớn. \\
+Dung lượng chỉ $11{,}80$ MB (giảm $74{,}8\%$ so với FP32), thời gian $0{,}982$ s; đánh đổi sai số $1$--$3\%$ và sụp đổ ($100\%$) khi có ngoại lai lớn. \\
 \bottomrule
 \end{tabular}
 
 \vspace{2pt}
 \scriptsize
 \begin{block}{Khi nào dùng \texttt{pairwise} hoặc \texttt{kahan}?}
-    Chỉ nên chọn \texttt{pairwise\_fp16} (sai số $3{,}55\cdot 10^{-4}$, bộ nhớ đỉnh $+50\%$, $2{,}041$ s) hoặc \texttt{kahan\_fp16} ($3{,}82\cdot 10^{-4}$, bộ nhớ $+0{,}69\%$, chậm nhất $2{,}840$ s) khi \textbf{phần cứng bắt buộc tích luỹ thuần 16-bit} (không có thanh ghi FP32).
+    Chỉ nên chọn \texttt{pairwise\_fp16} (sai số $3{,}55\cdot 10^{-4}$, bộ nhớ đỉnh $+50\%$, $2{,}049$ s) hoặc \texttt{kahan\_fp16} ($3{,}82\cdot 10^{-4}$, bộ nhớ $+0{,}69\%$, chậm nhất $2{,}833$ s) khi \textbf{phần cứng bắt buộc tích luỹ thuần 16-bit} (không có thanh ghi FP32).
 \end{block}
 \end{frame}
 
@@ -339,7 +340,7 @@ Dung lượng chỉ $11{,}80$ MB (giảm $74{,}8\%$ so với FP32), thời gian 
         \midrule
         Thứ hạng $|e_2|$: Mixed $\le$ Kahan $\le$ Pairwise $\le$ Naive & Khớp $9/10$ lớp & Gần khớp \\
         Tỉ lệ $|e_2|/|e_1|$ của Mixed & $\le 0{,}711\%$ (5 lớp) & Khớp \\
-        Độ dốc thời gian Mixed & $0{,}956$ / $0{,}977$ & Khớp \\
+        Độ dốc thời gian Mixed & $1{,}011$ / $1{,}001$ & Khớp \\
         \texttt{naive\_bf16} khi $w_i=x_i=300$ & $63{,}59\%$ (dự đoán $0{,}39\%$) & \textcolor{accentred}{\textbf{Sai}} \\
         CI Student Mixed FP16 vs BF16 & Chồng nhau $5/5$ lớp & \textcolor{accentred}{\textbf{Sai}} \\
         \bottomrule
