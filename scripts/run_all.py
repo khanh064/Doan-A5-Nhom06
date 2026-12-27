@@ -13,9 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src import metrics
-from src.accumulators import disable_tf32, exact_sum_of_products, get_accumulator, ref_dot_fp64
+from src.accumulators import (disable_tf32, exact_sum_of_products, get_accumulator,
+                              quantize_asymmetric_int8, quantize_symmetric_int8, ref_dot_fp64)
 from src.data_loader import generate_adversarial_pair, load_flat_slice, load_layer_pairs, load_state_dict
-from src.fp32_accumulator_exp import CSV_COLUMNS, METHOD_SPEC, _write_csv, run_fp32_accumulator
+from src.do_phu import run_do_phu
+from src.fp32_accumulator_exp import (CSV_COLUMNS, METHOD_SPEC, _write_csv, asym_clip_count,
+                                      outlier_ratio, run_fp32_accumulator)
 from src.lop_fc import run_lop_fc
 from src.plotting import generate_all
 
@@ -38,9 +41,11 @@ def benchmark_case(cfg, name, w, x, timing, model_bytes):
         ident = dict(phuong_an=method, bai_toan=name, kich_co=len(w))
         if dtype == torch.int8 and mode == "asymmetric":
             rounded = exact_sum_of_products(w, x, dtype, mode)
+            # overflow_count của INT8 bất đối xứng = số phần tử w, x bị cắt biên khi lượng tử hoá
             split = dict(ref=ref, rounded_ref=rounded, estimate=estimate,
                          err_quant_mul=rounded-ref, err_accum=estimate-rounded,
-                         err_total=estimate-ref, overflow_count=0, accum_overflow=0)
+                         err_total=estimate-ref,
+                         overflow_count=asym_clip_count(w) + asym_clip_count(x), accum_overflow=0)
         else:
             split = metrics.split_dot_errors(estimate, w, x, dtype)
         details.append({**ident, **split})
@@ -67,17 +72,20 @@ def layer_intervals(cfg, state, layer):
         mean, lo, hi = metrics.confidence_interval_t(errors, unc["confidence"])
         _, boot_lo, boot_hi = metrics.confidence_interval_bootstrap(
             errors, unc["confidence"], unc["n_bootstrap"], cfg["seed"])
+        _, med_lo, med_hi = metrics.confidence_interval_bootstrap(
+            errors, unc["confidence"], unc["n_bootstrap"], cfg["seed"], statistic=np.median)
         rows.append(dict(phuong_an=method, bai_toan=layer, kich_co=len(w),
                          so_seed=len(errors), trung_vi=np.median(errors), trung_binh=mean,
-                         ci_t_duoi=lo, ci_t_tren=hi, ci_boot_duoi=boot_lo, ci_boot_tren=boot_hi))
+                         ci_t_duoi=lo, ci_t_tren=hi, ci_boot_duoi=boot_lo, ci_boot_tren=boot_hi,
+                         ci_boot_trung_vi_duoi=med_lo, ci_boot_trung_vi_tren=med_hi))
     return rows
 
 
 def summarize_slopes(rows, methods):
-    """Tính độ dốc log–log của sai số và thời gian theo kích thước vector."""
+    """Tính độ dốc log–log của sai số, thời gian và bộ nhớ đỉnh theo kích thước vector."""
     slopes = []
     for method in methods:
-        for metric in ("sai_so", "thoi_gian_s"):
+        for metric in ("sai_so", "thoi_gian_s", "bo_nho_byte"):
             points = [(r["kich_co"], r[metric]) for r in rows if r["phuong_an"] == method
                       and math.isfinite(r[metric]) and r[metric] > 0]
             slope = intercept = r2 = None
@@ -114,6 +122,25 @@ def run_large_scale(cfg, state, model_bytes):
     return rows, details, summarize_slopes(rows, cfg["methods"])
 
 
+def data_features(cfg, state):
+    """Đặc tính dữ liệu dùng cho bảng quyết định: |s|, kappa, tỉ số ngoại lai và bước lượng tử INT8."""
+    large = cfg["large_scale"]
+    cases = [(f"layer:{name}", load_layer_pairs(state, name, cfg["seed"], cfg["experiment"]["row_idx"]))
+             for name in cfg["layers"]]
+    cases += [(f"large:{large['layer_name']}", load_flat_slice(state, large["layer_name"], n, cfg["seed"]))
+              for n in large["sizes"]]
+    rows = []
+    for name, (w, x) in cases:
+        ref = ref_dot_fp64(w, x)
+        rows.append(dict(bai_toan=name, kich_co=len(w), tri_tuyet_doi_s=abs(ref),
+                         kappa=ref_dot_fp64(np.abs(w), np.abs(x)) / abs(ref),
+                         r_w=outlier_ratio(w), r_x=outlier_ratio(x),
+                         delta_w_dx=quantize_symmetric_int8(w)[1], delta_x_dx=quantize_symmetric_int8(x)[1],
+                         delta_w_bdx=quantize_asymmetric_int8(w)[1],
+                         delta_x_bdx=quantize_asymmetric_int8(x)[1]))
+    return rows
+
+
 def run_adversarial(cfg, model_bytes):
     """Đo hai trường hợp nuốt số khi cộng và tràn FP16 khi nhân."""
     rows, details = [], []
@@ -128,7 +155,7 @@ def run_adversarial(cfg, model_bytes):
     return rows, details
 
 
-def write_outputs(cfg, rows, details, intervals, slopes, fp_details, fp_ci):
+def write_outputs(cfg, rows, details, intervals, slopes, fp_details, fp_ci, features, coverage):
     """Ghi các bảng CSV rồi vẽ biểu đồ từ bảng chính vừa ghi."""
     paths = cfg["path"]
     result_dir = Path(paths["results_dir"])
@@ -136,6 +163,8 @@ def write_outputs(cfg, rows, details, intervals, slopes, fp_details, fp_ci):
         (result_dir / "tach_nguon_sai_so.csv", details),
         (result_dir / "khoang_tin_cay.csv", intervals),
         (result_dir / "tong_hop_do_doc.csv", slopes),
+        (result_dir / "dac_tinh_du_lieu.csv", features),
+        (result_dir / "do_phu_khoang_tin_cay.csv", coverage),
         (Path(cfg["fp32_accumulator"]["detail_csv"]), fp_details),
         (Path(cfg["fp32_accumulator"]["ci_csv"]), fp_ci),
     ]
@@ -164,7 +193,7 @@ def run_all(cfg):
     fp_rows, fp_details, fp_ci = run_fp32_accumulator(cfg, state)
     rows = layer_rows + large_rows + adv_rows + fp_rows + run_lop_fc(cfg, state, model_bytes)
     write_outputs(cfg, rows, layer_details + large_details + adv_details,
-                  intervals, slopes, fp_details, fp_ci)
+                  intervals, slopes, fp_details, fp_ci, data_features(cfg, state), run_do_phu(cfg, state))
     return rows
 
 

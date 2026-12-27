@@ -99,3 +99,20 @@ fp32_accumulator:
 # Lớp fc: sai số tensor đầu ra và tỉ lệ nhãn trùng với FP32
 lop_fc:
   so_anh: 128
+
+# Mô phỏng độ phủ khoảng tin cậy (cỡ mỗi bộ = số hạt giống ở mục uncertainty)
+do_phu:
+  layer_name: fc.weight
+  so_bo: 200
+  so_mau_tham_chieu: 100000    # mẫu độc lập để ước lượng trung bình và trung vị thật
+  seed_dau: 1000               # không trùng hạt giống 42-51 và 61
+  methods:                     # không gồm INT8 (bước lượng tử phụ thuộc từng vector x)
+    - naive_fp16
+    - naive_bf16
+    - mixed_fp16_fp32
+    - mixed_bf16_fp32
+    - naive_fp32
+    - pairwise_fp16
+    - pairwise_bf16
+    - kahan_fp16
+    - kahan_bf16

@@ -72,12 +72,16 @@ def operand_bytes(method: str, n: int) -> int:
     return 2 * (n * per_elem + extra)
 
 
-def _asym_clip_count(a: np.ndarray) -> int:
-    """Số phần tử bị cắt biên khi lượng tử INT8 bất đối xứng (lệch hơn nửa bước sau clamp)."""
-    q, scale, zp = quantize_asymmetric_int8(a)
+def asym_clip_count(a: np.ndarray) -> int:
+    """Số phần tử bị cắt biên khi lượng tử INT8 bất đối xứng.
+
+    Xét mức nguyên trước khi clamp, vì phần tử bị cắt vẫn có thể lệch đúng nửa bước
+    (+2048 ứng với mức 128, cắt về 127).
+    """
+    _, scale, zp = quantize_asymmetric_int8(a)
     a64 = torch.as_tensor(np.asarray(a, dtype=np.float64))
-    err = (a64 - (q.double() - zp) * scale).abs()
-    return int((err > scale / 2 * (1 + 1e-9)).sum())
+    level = torch.round(a64 / scale) + zp
+    return int(((level < -128) | (level > 127)).sum())
 
 
 def decompose(method: str, w: np.ndarray, x: np.ndarray) -> dict:
@@ -99,7 +103,7 @@ def decompose(method: str, w: np.ndarray, x: np.ndarray) -> dict:
     else:
         ref = ref_dot_fp64(w, x)
         exact = exact_sum_of_products(w, x, mul_dtype, int8_mode=int8_mode)
-        n_clip = _asym_clip_count(w) + _asym_clip_count(x)
+        n_clip = asym_clip_count(w) + asym_clip_count(x)
     denom = abs(ref)
     tot = rel_error(est, ref)
     if math.isfinite(exact) and math.isfinite(est):

@@ -1,10 +1,9 @@
 """Đo chất lượng mô hình và sai số tensor đầu ra so với FP32 ở lớp fc (yêu cầu chung của Hướng A)."""
-import time
-
 import torch
 from torchvision.models import resnet18
 
 from src.accumulators import quantize_asymmetric_int8, quantize_symmetric_int8
+from src.metrics import measure_time
 
 DTYPE = {"fp32": torch.float32, "fp16": torch.float16, "bf16": torch.bfloat16}
 
@@ -67,9 +66,9 @@ def run_lop_fc(cfg, state, model_bytes):
     torch.set_num_threads(1)  # phép tính nhỏ: nhiều luồng làm thời gian đo dao động mạnh
     rows = []
     for method in cfg["methods"]:
-        t0 = time.perf_counter()
         Y = nhan_ma_tran(W, X, method)
-        giay = time.perf_counter() - t0
+        giay, _, _ = measure_time(nhan_ma_tran, W, X, method, warmup=cfg["experiment"]["warmup"],
+                                  n_repeats=cfg["experiment"]["n_repeats"])
         trung = float(((Y + b).argmax(1) == nhan).double().mean())
         dtype = DTYPE.get(method.split("_")[1], torch.int8)
         rows.append(dict(phuong_an=method, bai_toan="ma_tran:fc", kich_co=W.shape[1],

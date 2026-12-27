@@ -116,8 +116,10 @@ def measure_time(
     n_repeats: int = 5,
     **kwargs,
 ) -> tuple[float, float, list[float]]:
-    """Đo thời gian chạy bằng time.perf_counter sau warmup lần chạy nháp; trả về (mean, std, times)."""
-    # (viết tạm để có cột thoi_gian_s)
+    """Đo thời gian chạy bằng time.perf_counter sau warmup lần chạy nháp; trả về (median, std, times).
+
+    Dùng trung vị để một lần chạy bị hệ điều hành chen ngang không kéo lệch kết quả.
+    """
     for _ in range(warmup):
         fn(*args, **kwargs)
     times = []
@@ -127,7 +129,7 @@ def measure_time(
         times.append(time.perf_counter() - t0)
     arr = np.asarray(times, dtype=float)
     std = float(arr.std(ddof=1)) if arr.size > 1 else 0.0
-    return float(arr.mean()), std, times
+    return float(np.median(arr)), std, times
 
 
 def measure_peak_memory(fn: Callable, *args, **kwargs) -> int:
@@ -211,23 +213,24 @@ def confidence_interval_bootstrap(
     confidence: float = 0.95,
     n_bootstrap: int = 1000,
     seed: int = 61,
+    statistic: Callable = np.mean,
 ) -> tuple[float, float, float]:
-    """Tính khoảng tin cậy bằng bootstrap theo `seed`; trả về (mean, lower, upper)."""
+    """Khoảng tin cậy bootstrap phân vị của `statistic` (np.mean hoặc np.median).
+
+    Trả về (giá trị trên mẫu gốc, lower, upper); tất định theo `seed`.
+    """
     x = np.asarray(samples, dtype=float)
     n = len(x)
-    mean = x.mean()
+    estimate = float(statistic(x))
     if n < 2:
-        return float(mean), float(mean), float(mean)
+        return estimate, estimate, estimate
 
     rng = np.random.default_rng(seed)
-    means = []
-    for _ in range(n_bootstrap):
-        sample = rng.choice(x, size=len(x), replace=True)
-        means.append(sample.mean())
+    stats = statistic(x[rng.integers(0, n, size=(n_bootstrap, n))], axis=1)
     alpha = 1.0 - confidence
-    lower = np.percentile(means, 100 * alpha / 2)
-    upper = np.percentile(means, 100 * (1 - alpha / 2))
-    return float(mean), float(lower), float(upper)
+    lower = np.percentile(stats, 100 * alpha / 2)
+    upper = np.percentile(stats, 100 * (1 - alpha / 2))
+    return estimate, float(lower), float(upper)
     
 
 

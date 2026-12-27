@@ -1,6 +1,7 @@
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 from pathlib import Path
 import numpy as np
 import csv
@@ -29,28 +30,33 @@ def _method_style(method: str, idx: int) -> tuple[str, str]:
 
 
 def err_plot(rows: list[dict], out_path: Path | str) -> None:
-    """Ve do thi sai so tuong doi tang theo kich co tren thang log-log"""
+    """Vẽ trung vị sai số tương đối theo N (log-log), kèm khoảng bootstrap 95% của trung vị.
+
+    `rows` là các dòng của khoang_tin_cay.csv.
+    """
     fig, ax = plt.subplots(figsize=(8, 5))
 
     grouped = {}
     for row in rows:
         method = str(row["phuong_an"])
         size = float(row["kich_co"])
-        err = float(row["sai_so"])
-        grouped.setdefault(method, []).append((size, err))
+        grouped.setdefault(method, []).append(
+            (size, float(row["trung_vi"]), float(row["ci_boot_trung_vi_duoi"]),
+             float(row["ci_boot_trung_vi_tren"])))
 
     for idx, (method, pairs) in enumerate(grouped.items()):
         pairs.sort(key = lambda p: p[0])
         xs = [p[0] for p in pairs]
         ys = [p[1] for p in pairs]
         color, marker = _method_style(method, idx)
-        ax.plot(xs, ys, marker = marker, color = color, label = method)
+        ax.plot(xs, ys, marker=marker, color=color, label=method)
+        ax.fill_between(xs, [p[2] for p in pairs], [p[3] for p in pairs], color=color, alpha=0.10, linewidth=0)
 
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlabel("Kích cỡ N")
     ax.set_ylabel("Sai số tương đối")
-    ax.set_title("Sai số theo kích cỡ N")
+    ax.set_title("Trung vị sai số trên 10 hạt giống (dải mờ: bootstrap 95% của trung vị)", fontsize=11)
     ax.grid(True, which="both", linestyle="--", alpha=0.5)
     ax.legend(bbox_to_anchor=(1.02, 1), loc="upper left", borderaxespad=0, fontsize=8.5)
 
@@ -83,13 +89,13 @@ def time_plot(rows: list[dict], out_path: Path | str) -> None:
         log_xs, log_ys = np.log(xs), np.log(ys)
         slope, intercept = np.polyfit(log_xs, log_ys, 1)
 
-        line = ax.plot(xs, ys, marker = marker, color = color, label = f"{method} (doc = {slope:.2f})")[0]
+        line = ax.plot(xs, ys, marker = marker, color = color, label = f"{method} (dốc = {slope:.2f})")[0]
         ax.plot(xs, np.exp(intercept + slope * log_xs), linestyle = "--", alpha = 0.6, color = line.get_color())
 
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlabel("Kích cỡ N")
-    ax.set_ylabel("Thời gian(s)")
+    ax.set_ylabel("Thời gian (s)")
     ax.set_title("Thời gian chạy theo kích cỡ N")
     ax.grid(True, which="both", linestyle="--", alpha=0.5)
     ax.legend(bbox_to_anchor=(1.02, 1), loc="upper left", borderaxespad=0, fontsize=8.5)
@@ -114,14 +120,25 @@ def adversarial_plot(rows: list[dict], out_path: Path | str) -> None:
             errs.append(max(err, 1e-16))
             colors.append("tab:blue")
         else:
-            # Nan hoac INF thi cho sai so tuong doi la 1.0
-            errs.append(1.0)
+            errs.append(np.inf)
             colors.append("tab:red")
 
+    # inf không có độ dài thật: vẽ dài hơn mọi thanh hữu hạn và ghi nhãn "inf"
+    finite_max = max((e for e in errs if np.isfinite(e)), default=1.0)
+    inf_len = finite_max * 100
+    lengths = [e if np.isfinite(e) else inf_len for e in errs]
+
     fig, ax = plt.subplots(figsize=(8, max(5, len(methods) * 0.32)))
-    ax.barh(methods, errs, color=colors)
+    ax.barh(methods, lengths, color=colors)
+    for i, e in enumerate(errs):
+        if not np.isfinite(e):
+            ax.text(inf_len * 1.5, i, "inf", va="center", color="tab:red", fontweight="bold")
+    ax.legend(handles=[Patch(color="tab:blue", label="Sai số hữu hạn"),
+                       Patch(color="tab:red", label="Tràn số (inf), độ dài quy ước")],
+              loc="upper center", bbox_to_anchor=(0.4, -0.07), ncol=2, frameon=False)
     ax.invert_yaxis()
     ax.set_xscale("log")
+    ax.set_xlim(1e-17, inf_len * 100)
     ax.set_xlabel("Sai số (thang log)")
     ax.set_title("So sánh sai số trong thí nghiệm nghịch")
     ax.grid(True, axis="x", which="both", linestyle="--", alpha=0.5)
@@ -132,19 +149,22 @@ def adversarial_plot(rows: list[dict], out_path: Path | str) -> None:
     plt.close(fig)
 
 def generate_all(results_dir: str | Path = "results", *, csv_path: str | Path | None = None) -> None:
-    """Doc ket_qua.csv va xuat hinh .png vao results_dir"""
+    """Đọc ket_qua.csv và khoang_tin_cay.csv rồi xuất các hình .png vào results_dir."""
     rdir = Path(results_dir)
     csv_path = Path(csv_path) if csv_path is not None else rdir / "ket_qua.csv"
     with csv_path.open("r", encoding = "utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
 
-    layers = [r for r in rows if r["bai_toan"].startswith("layer:")]
-    normal = layers or [r for r in rows if "adversarial" not in r["bai_toan"].lower()]
+    ci_path = rdir / "khoang_tin_cay.csv"
+    intervals = []
+    if ci_path.exists():
+        with ci_path.open("r", encoding="utf-8", newline="") as f:
+            intervals = list(csv.DictReader(f))
     large = [r for r in rows if "large" in r["bai_toan"].lower()]
     adv = [r for r in rows if "adversarial" in r["bai_toan"].lower()]
 
-    if normal:
-        err_plot(normal, rdir / "sai_so_theo_N.png")
+    if intervals:
+        err_plot(intervals, rdir / "sai_so_theo_N.png")
     if large:
         time_plot(large, rdir / "thoi_gian_log_log.png")
     if adv:
