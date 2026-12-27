@@ -33,21 +33,31 @@ doan-A5-06/
 │   ├── fp32_accumulator_exp.py # thí nghiệm chuyên sâu FP32Accumulator
 │   ├── do_phu.py             # mô phỏng độ phủ khoảng tin cậy
 │   └── lop_fc.py             # đo chất lượng đầu ra mô hình trên lớp fc (128 ảnh)
+├── pytest.ini                # cấu hình kiểm thử
 ├── scripts/
 │   ├── download_model.py     # tải mô hình một lần (không chạy khi chấm)
+│   ├── run_fp32_accumulator.py # chạy riêng phần FP32Accumulator (không cần khi chấm)
 │   └── run_all.py            # điểm vào duy nhất: sinh lại toàn bộ results/
-├── results/                  # ket_qua.csv, các bảng, các hình, nhật ký chạy
+├── results/                  # các bảng số liệu và hình, sinh bởi run_all.py
 │   ├── ket_qua.csv           # bảng kết quả chính (đủ 7 cột bắt buộc, 262 dòng)
+│   ├── khoang_tin_cay.csv    # trung vị và khoảng tin cậy 95% trên 10 hạt giống
+│   ├── tach_nguon_sai_so.csv # tách sai số e1, e2
+│   ├── tong_hop_do_doc.csv   # độ dốc log-log
+│   ├── do_phu_khoang_tin_cay.csv # mô phỏng độ phủ khoảng tin cậy
+│   ├── dac_tinh_du_lieu.csv  # đặc tính dữ liệu dùng cho bảng quyết định
+│   ├── fp32acc_*.csv         # kết quả riêng phần FP32Accumulator
 │   └── *.png                 # các hình vẽ đưa vào báo cáo
 ├── tests/                    # kiểm thử (pytest -q)
 │   ├── test_accumulators.py
 │   ├── test_fp32_accumulator.py
 │   └── test_lop_fc.py
-└── report/                   # báo cáo, slide, du_doan.md, phan_cong.md
-    ├── du_doan.md
-    ├── phan_cong.md
-    ├── bao_cao.tex
-    └── slide.tex             # slide thuyết trình bảo vệ (10 trang, 16:9)
+└── report/                   # báo cáo, slide, dự đoán, phân công
+    ├── du_doan.md            # dự đoán của nhóm
+    ├── phan_cong.md          # phân công công việc
+    ├── bao_cao.tex           # mã nguồn báo cáo
+    ├── Nhom06_BaoCao.pdf     # báo cáo cuối kỳ
+    ├── slide.tex             # mã nguồn slide (10 trang, 16:9)
+    └── Nhom06_Slide.pdf      # slide thuyết trình bảo vệ
 ```
 
 ## Cách cài đặt
