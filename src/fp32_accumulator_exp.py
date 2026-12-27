@@ -1,13 +1,12 @@
 """Thí nghiệm phần FP32Accumulator (+ đối chứng FP32 toàn phần) — twns.
 
-Gồm 4 việc, đều dùng lại hàm sẵn có trong `src/`:
+Dùng lại hàm sẵn có trong src/:
   1. Hệ quy chiếu: FP32 IEEE-754 (TF32 tắt) và kiểm chứng chéo FP64.
   2. Tách sai số: tổng = lượng tử hoá đầu vào (+ làm tròn tích) + tích luỹ (cộng dồn),
      cho FP16, BF16, INT8 đối xứng, INT8 bất đối xứng, với N trong config.
   3. Khoảng tin cậy đa hạt giống (confidence_interval_t, confidence_interval_bootstrap).
   4. Thí nghiệm nghịch cho FP32 accumulator.
 Kết quả là các dòng 7 cột của results/ket_qua.csv, cộng hai bảng phụ (chi tiết từng seed, khoảng tin cậy).
-Mọi thứ tất định theo seed, trừ cột thoi_gian_s.
 """
 from __future__ import annotations
 

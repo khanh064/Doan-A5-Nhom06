@@ -160,8 +160,6 @@ def test_tach_sai_so_cong_lai_bang_sai_so_tong(dt):
 
 @pytest.mark.parametrize("dt", [torch.float16, torch.bfloat16, torch.float32, torch.int8])
 def test_kiem_cheo_split_dot_errors_cua_nhom_voi_exact_sum_of_products(dt):
-    # Hai đoạn code viết độc lập (metrics.split_dot_errors của nhóm, exact_sum_of_products của Tuấn)
-    # phải cho cùng "tổng chính xác của các tích đã làm tròn".
     rng = np.random.default_rng(9)
     w = rng.standard_normal(2048).astype(np.float32) * 0.05
     x = rng.standard_normal(2048).astype(np.float32)

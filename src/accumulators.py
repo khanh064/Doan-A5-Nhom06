@@ -3,9 +3,7 @@ from functools import partial
 from typing import Callable
 import numpy as np
 import torch
-#twns viết:
-# Gồm: disable_tf32, _flat, ref_dot_fp64, quantize_symmetric_int8, quantize_asymmetric_int8,
-#      exact_sum_of_products, mixed_dot (mixed_fp16/bf16/int8_fp32 và đối chứng naive_fp32).
+
 
 INT8_QMAX = 127  # INT8 đối xứng dùng [-127, 127] (bỏ -128 để dải hai phía bằng nhau)
 
